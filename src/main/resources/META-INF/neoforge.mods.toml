@@ -1,0 +1,33 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "All Rights Reserved"
+issueTrackerURL = "https://github.com/Jammersmurph/More-Cosmonautics/issues"
+
+[[mods]]
+modId = "morecosmonautics"
+version = "${version}"
+displayName = "More Cosmonautics"
+authors = "Jammersmurph"
+displayURL = "https://github.com/Jammersmurph/More-Cosmonautics"
+description = '''An addon for Create: Cosmonautics, adding content and changing features.'''
+
+[[dependencies.morecosmonautics]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.265,21.2)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.morecosmonautics]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1]"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.morecosmonautics]]
+modId = "rocketnautics"
+type = "required"
+versionRange = "[26.08.307,)"
+ordering = "AFTER"
+side = "BOTH"

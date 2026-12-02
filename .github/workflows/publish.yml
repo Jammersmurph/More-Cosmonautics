@@ -1,0 +1,72 @@
+name: Build and publish
+
+on:
+  workflow_call:
+    inputs:
+      channel:
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Select unique build version
+        id: version
+        env:
+          CHANNEL: ${{ inputs.channel }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="$(sed -n 's/^mod_version=//p' gradle.properties)"
+          short_sha="${GITHUB_SHA:0:7}"
+          if [[ "$CHANNEL" == main ]]; then
+            version="${base}+main.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}.${short_sha}"
+          else
+            version="${base}-dev.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}+${short_sha}"
+          fi
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=${CHANNEL}-${version}" >> "$GITHUB_OUTPUT"
+      - name: Build and check
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: ./gradlew --no-daemon build "-Prelease_version=$VERSION"
+      - name: Prepare checksums
+        run: |
+          cd build/libs
+          sha256sum *.jar > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: more-cosmonautics-${{ inputs.channel }}
+          path: |
+            build/libs/*.jar
+            build/libs/SHA256SUMS
+          if-no-files-found: error
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ inputs.channel }}
+          VERSION: ${{ steps.version.outputs.value }}
+          TAG: ${{ steps.version.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          flags=(--latest)
+          if [[ "$CHANNEL" == dev ]]; then
+            flags=(--prerelease --latest=false)
+          fi
+          gh release create "$TAG" build/libs/*.jar build/libs/SHA256SUMS \
+            --target "$GITHUB_SHA" \
+            --title "More Cosmonautics $VERSION" \
+            --notes "Automatic ${CHANNEL} build of commit ${GITHUB_SHA}. Requires Minecraft 1.21.1, NeoForge 21.1.265 or newer within 21.1, and Create: Cosmonautics with its dependencies. Install the JAR without the -sources suffix." \
+            "${flags[@]}"
