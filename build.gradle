@@ -15,6 +15,51 @@ java {
     withSourcesJar()
 }
 
+repositories {
+    mavenCentral()
+    maven {
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+}
+
+dependencies {
+    // Public integration APIs only; never bundle the upstream mods.
+    compileOnly('maven.modrinth:R8r1wiW4:ejS5QJiz') { transitive = false }
+    compileOnly('maven.modrinth:ZGxtWu73:UbgVQ0qd') { transitive = false }
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.joml:joml:1.10.5'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    // Reflection-based mixin signature tests also resolve handler parameter types.
+    testRuntimeOnly 'io.github.llamalad7:mixinextras-neoforge:0.5.5'
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+    dependsOn 'worldsDatapack'
+    systemProperty 'worldsDatapack', layout.buildDirectory.file(
+            'datapacks/more-cosmonautics-expedition-worlds-1.0.0.zip').get().asFile.absolutePath
+}
+
+tasks.register('worldsDatapack', Exec) {
+    description = 'Build the standalone six-world Cosmonautics datapack.'
+    group = 'build'
+    inputs.file('scripts/build-worlds.py')
+    inputs.file('datapacks/expedition-worlds/worlds.json')
+    outputs.dir(layout.buildDirectory.dir('datapacks'))
+    commandLine 'python3', 'scripts/build-worlds.py', '--output',
+            layout.buildDirectory.dir('datapacks').get().asFile.absolutePath
+}
+
+tasks.named('assemble') {
+    dependsOn 'worldsDatapack'
+}
+
+// NBT regression tests use Minecraft's data classes, without starting a game.
+sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
+sourceSets.test.runtimeClasspath += sourceSets.main.runtimeClasspath
+
 neoForge {
     version = project.neo_version
     mods {

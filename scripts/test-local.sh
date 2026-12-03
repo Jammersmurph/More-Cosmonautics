@@ -30,6 +30,8 @@ cd "$root"
 version="$(sed -n 's/^mod_version=//p' gradle.properties)"
 jar="build/libs/more-cosmonautics-${version}.jar"
 [[ -f "$jar" ]]
+datapack="$(find build/datapacks -maxdepth 1 -name 'more-cosmonautics-expedition-worlds-*.zip' -print | sort | tail -n 1)"
+[[ -f "$datapack" ]]
 
 # Preserve other mods. Keep previous addon builds outside the scanned mods folder.
 backup="${instance}/more-cosmonautics-backups/$(date +%Y%m%d-%H%M%S)"
@@ -40,6 +42,18 @@ if ((${#old[@]})); then
     mv -- "${old[@]}" "$backup/"
 fi
 install -m 644 "$jar" "$minecraft/mods/"
+
+# Load the optional expedition datapack globally when Moonlight is present,
+# so testers can pick any world without editing that world's datapacks folder.
+global_datapacks="$minecraft/moonlight-global-datapacks"
+if [[ -d "$global_datapacks" ]]; then
+    old_datapacks=("$global_datapacks"/more-cosmonautics-expedition-worlds-*.zip)
+    if ((${#old_datapacks[@]})); then
+        mkdir -p "$backup"
+        mv -- "${old_datapacks[@]}" "$backup/"
+    fi
+    install -m 644 "$datapack" "$global_datapacks/"
+fi
 
 # No --offline, --server, or --world: use the selected signed-in account
 # and stop at the menu so the user can choose a singleplayer world.

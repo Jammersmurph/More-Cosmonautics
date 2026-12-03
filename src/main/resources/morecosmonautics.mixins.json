@@ -1,0 +1,27 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.jammersmurph.morecosmonautics.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "PlayerGravityStateMixin",
+    "EntityGravityMixin",
+    "LivingEntityAccessor",
+    "LivingEntityMovementMixin",
+    "DeepAirGeneratorMixin",
+    "WarpDriveDepartureMixin",
+    "TestDriveDepartureMixin",
+    "SubLevelKineticTransferMixin",
+    "KineticRelocationMixin",
+    "ReentryDamageMixin",
+    "DeepSpaceInstanceTravelMixin"
+  ],
+  "client": [
+    "client.FloatingTurnMixin",
+    "client.FloatingRendererMixin",
+    "client.FloatingInputMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

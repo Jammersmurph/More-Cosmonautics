@@ -1,0 +1,97 @@
+{
+  "namespace": "morecosmonautics_worlds",
+  "pack_version": "1.0.0",
+  "transition_height": 20000,
+  "worlds": [
+    {
+      "id": "venus", "name": "Venus", "parent": "sol",
+      "orbit_seconds": 384000, "day_seconds": 19200, "radius": 2850000,
+      "gravity": 10.0, "pressure": 120000, "breathable": false,
+      "clouds": true, "ambient_light": 0.08,
+      "terrain": "rocky", "center": 80, "relief": 1.15, "sea_level": -63,
+      "rock": "basalt", "fluid": "lava",
+      "palette": ["d3ad57", "dcc981", "777468"],
+      "regions": [
+        {"id": "basalt_lowlands", "top": "smooth_basalt", "under": "basalt", "fog": "b99a48", "sky": "ba9c50", "temperature": 2.0},
+        {"id": "sulfur_highlands", "top": "yellow_terracotta", "under": "tuff", "fog": "c2a458", "sky": "c0a25c", "temperature": 2.0},
+        {"id": "volcanic_fields", "top": "blackstone", "under": "basalt", "fog": "a48946", "sky": "b49a58", "temperature": 2.0, "magma": true}
+      ],
+      "ores": {"iron": 14, "copper": 14, "gold": 5}
+    },
+    {
+      "id": "nacre", "name": "Nacre", "parent": "sol",
+      "orbit_seconds": 900000, "day_seconds": 1800, "radius": 2600000,
+      "gravity": 8.0, "pressure": 101325, "breathable": true,
+      "clouds": true, "ambient_light": 0.0,
+      "terrain": "ocean", "center": 25, "relief": 1.6, "sea_level": 80,
+      "rock": "stone", "fluid": "water",
+      "palette": ["693898", "9c61b1", "eee6d4"],
+      "regions": [
+        {"id": "violet_sea", "top": "calcite", "under": "diorite", "fog": "b6a3ca", "sky": "aaa7e4", "water": "7547a8", "water_fog": "321c5c", "temperature": 0.8, "ocean": true},
+        {"id": "pearl_shoals", "top": "sand", "under": "calcite", "fog": "c7badc", "sky": "b7b3ef", "water": "9561b8", "water_fog": "43266c", "temperature": 0.9, "ocean": true},
+        {"id": "ivory_islands", "top": "calcite", "under": "diorite", "fog": "c3b5d1", "sky": "b0b0ea", "water": "8053ac", "water_fog": "38245f", "temperature": 0.8}
+      ],
+      "ores": {"iron": 8, "copper": 12, "gold": 2}
+    },
+    {
+      "id": "cinder", "name": "Cinder", "parent": "sol",
+      "orbit_seconds": 240000, "day_seconds": 2400, "radius": 1500000,
+      "gravity": 5.0, "pressure": 12000, "breathable": false,
+      "clouds": false, "ambient_light": 0.04,
+      "terrain": "rocky", "center": 61, "relief": 1.25, "sea_level": 38,
+      "rock": "blackstone", "fluid": "lava",
+      "palette": ["332d2d", "c64b27", "744434"],
+      "regions": [
+        {"id": "ash_wastes", "top": "gray_concrete_powder", "under": "basalt", "fog": "59433a", "sky": "5f382c", "temperature": 2.0},
+        {"id": "ember_rifts", "top": "blackstone", "under": "basalt", "fog": "753b25", "sky": "7f3b28", "temperature": 2.0, "magma": true},
+        {"id": "obsidian_ridges", "top": "obsidian", "under": "blackstone", "fog": "4c3544", "sky": "57323e", "temperature": 2.0}
+      ],
+      "ores": {"iron": 12, "copper": 8, "gold": 7}
+    },
+    {
+      "id": "aster", "name": "Aster", "parent": "Nacre",
+      "orbit_seconds": 54000, "day_seconds": 3600, "radius": 450000,
+      "gravity": 1.5, "pressure": 42000, "breathable": false,
+      "clouds": true, "ambient_light": 0.02,
+      "terrain": "islands", "center": 128, "relief": 1.0, "sea_level": -63,
+      "rock": "stone", "fluid": "water",
+      "palette": ["a8bcb8", "d6ddd1", "739b9b"],
+      "regions": [
+        {"id": "drifting_crags", "top": "calcite", "under": "stone", "fog": "a8c5ca", "sky": "80aebf", "temperature": 0.5},
+        {"id": "moss_archipelagos", "top": "moss_block", "under": "stone", "fog": "a7c6be", "sky": "89b8c0", "temperature": 0.6},
+        {"id": "crystal_shelves", "top": "amethyst_block", "under": "calcite", "fog": "b9b5d1", "sky": "a0a5ce", "temperature": 0.4}
+      ],
+      "ores": {"iron": 7, "copper": 7, "gold": 3}
+    },
+    {
+      "id": "vesper", "name": "Vesper", "parent": "sol",
+      "orbit_seconds": 1680000, "day_seconds": 36000, "radius": 3600000,
+      "gravity": 8.5, "pressure": 101325, "breathable": true,
+      "clouds": false, "ambient_light": 0.06,
+      "terrain": "rocky", "center": 67, "relief": 0.75, "sea_level": 46,
+      "rock": "stone", "fluid": "water",
+      "palette": ["213745", "3e7779", "39415c"],
+      "regions": [
+        {"id": "lantern_forest", "top": "warped_nylium", "under": "netherrack", "fog": "203b46", "sky": "0c1427", "water": "305e70", "water_fog": "152735", "temperature": 0.7, "fungi": true},
+        {"id": "twilight_groves", "top": "warped_nylium", "under": "stone", "fog": "30334e", "sky": "15162e", "water": "48517f", "water_fog": "23213f", "temperature": 0.6, "fungi": true},
+        {"id": "quiet_marsh", "top": "moss_block", "under": "clay", "fog": "2f4553", "sky": "111a30", "water": "41567e", "water_fog": "202c46", "temperature": 0.7}
+      ],
+      "ores": {"iron": 9, "copper": 8, "gold": 3}
+    },
+    {
+      "id": "ferrum", "name": "Ferrum", "parent": "sol",
+      "orbit_seconds": 1260000, "day_seconds": 2100, "radius": 2200000,
+      "gravity": 7.0, "pressure": 18000, "breathable": false,
+      "clouds": false, "ambient_light": 0.0,
+      "terrain": "rocky", "center": 94, "relief": 1.5, "sea_level": -63,
+      "rock": "granite", "fluid": "water",
+      "palette": ["a45738", "bb7753", "645d58"],
+      "regions": [
+        {"id": "rust_dunes", "top": "red_sand", "under": "red_sandstone", "fog": "ba856b", "sky": "a87f71", "temperature": 1.2},
+        {"id": "iron_mountains", "top": "tuff", "under": "granite", "fog": "a77c69", "sky": "967975", "temperature": 0.7},
+        {"id": "copper_badlands", "top": "orange_terracotta", "under": "granite", "fog": "ba8c6f", "sky": "b18b7d", "temperature": 1.4}
+      ],
+      "ores": {"iron": 32, "copper": 28, "gold": 5}
+    }
+  ]
+}

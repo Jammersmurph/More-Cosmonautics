@@ -8,3 +8,4 @@ libs/
 .vscode/
 .env
 *.log
+logs/

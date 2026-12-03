@@ -45,12 +45,15 @@ jobs:
         run: |
           cd build/libs
           sha256sum *.jar > SHA256SUMS
+          cd ../datapacks
+          sha256sum *.zip >> ../libs/SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: more-cosmonautics-${{ inputs.channel }}
           path: |
             build/libs/*.jar
             build/libs/SHA256SUMS
+            build/datapacks/*.zip
           if-no-files-found: error
       - name: Publish GitHub release
         env:
@@ -65,8 +68,8 @@ jobs:
           if [[ "$CHANNEL" == dev ]]; then
             flags=(--prerelease --latest=false)
           fi
-          gh release create "$TAG" build/libs/*.jar build/libs/SHA256SUMS \
+          gh release create "$TAG" build/libs/*.jar build/libs/SHA256SUMS build/datapacks/*.zip \
             --target "$GITHUB_SHA" \
             --title "More Cosmonautics $VERSION" \
-            --notes "Automatic ${CHANNEL} build of commit ${GITHUB_SHA}. Requires Minecraft 1.21.1, NeoForge 21.1.265 or newer within 21.1, and Create: Cosmonautics with its dependencies. Install the JAR without the -sources suffix." \
+            --notes "Automatic ${CHANNEL} build of commit ${GITHUB_SHA}. Requires Minecraft 1.21.1, NeoForge 21.1.265 or newer within 21.1, and Create: Cosmonautics with its dependencies. Install the JAR without the -sources suffix. The expedition-worlds ZIP is a standalone Cosmonautics datapack; install it in a world's datapacks folder or Moonlight's global datapack folder." \
             "${flags[@]}"

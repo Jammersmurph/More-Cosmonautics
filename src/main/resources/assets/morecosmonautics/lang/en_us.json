@@ -1,0 +1,16 @@
+{
+  "message.morecosmonautics.warp.requires_space": "Warp requires deep space. Launch into space first; destinations can be anywhere.",
+  "tooltip.morecosmonautics.warp.departure": "Activate in deep space. Destination unrestricted.",
+  "menu.morecosmonautics.planet_chart": "Planetary Navigation Chart",
+  "gui.morecosmonautics.chart.search": "Find planet",
+  "gui.morecosmonautics.chart.no_planets": "No matching planets",
+  "gui.morecosmonautics.chart.record": "Record destination",
+  "gui.morecosmonautics.chart.height": "Arrival Y: %s (server setting)",
+  "gui.morecosmonautics.chart.warning": "Insert a warp crystal or memory card. Records coordinates only; does not warp. Check destination clearance! No terrain, building or ship scan is performed.",
+  "gui.morecosmonautics.chart.departure": "Warp departure requires deep space.",
+  "message.morecosmonautics.chart.recorded": "Charted %s at X: %s, Y: %s, Z: %s.",
+  "message.morecosmonautics.chart.coordinates": "Coordinates are invalid or outside the destination world border.",
+  "message.morecosmonautics.chart.insert": "Insert a warp crystal or memory card into the chart.",
+  "message.morecosmonautics.chart.full": "Memory card is full. Existing destinations were preserved.",
+  "message.morecosmonautics.chart.unavailable": "Planetary chart unavailable. The planet may have been removed or an integration failed; check the log."
+}

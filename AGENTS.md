@@ -6,8 +6,29 @@
 - Cosmonautics in the test pack is 26.08.307; its mod ID is `rocketnautics`.
 - `/home/jameson/Repos/CreateVC` is the reference modpack, not this addon's source.
 - Do not copy or redistribute upstream mod JARs/source/assets without checking permissions.
-- The bootstrap only uses NeoForge APIs. Add pinned public build dependencies when
-  features need Create/Cosmonautics APIs; do not make CI depend on local Prism files.
+- The core uses NeoForge APIs. Optional Deep Air integration resolves public methods
+  reflectively; do not make CI depend on local Prism files.
+- Movement and gravity overrides are scoped to exactly `rocketnautics:deep_space`.
+- Artificial gravity is server-authoritative and synchronized in player entity data.
+- Do not query Deep Air's compartment cache from our client code.
+- Gravity generators initialize Deep Seas' incremental scanner on the server with
+  a lower-priority driver lease than oxygen devices. Never grant oxygen/breathability.
+- Camera orientation is mouse-only (no added roll keys). Use a swimming pose and
+  centered body rendering, with view-only quaternion synchronization.
+- Preserve Cosmonautics' native travel/input, jump/sneak and equipment controls.
+  Do not introduce custom acceleration, a speed cap, or camera-relative translation.
+- Camera Sync and Player Tilt are compile-only public API dependencies. Do not copy
+  Astronautics or Player Tilt implementations/assets or add competing camera rotations.
+- Keep client-only mixins/classes off the dedicated-server loading path.
+- Reference Create Propulsion 2.0 has pressure effects, extra drag, and speed caps
+  disabled already. Do not introduce global thrust multipliers/config changes.
+- CosmoWarp's only additional location rule is DEPARTURE in `rocketnautics:deep_space`.
+  Destinations are unrestricted, including Earth/surface locations. Never block
+  registering/copying surface points or require landing on return.
+- The hologram navigation chart reads the server's live Cosmonautics universe,
+  including datapack planets with loaded linked dimensions. Players select X/Z;
+  charted Y comes only from server `chartArrivalHeight` (default 1000). Never
+  accept client-supplied Y or silently reposition previously recorded points.
 
 ## Branches and releases
 - Work on `dev` unless the user requests otherwise.

@@ -11,11 +11,21 @@ authors = "Jammersmurph"
 displayURL = "https://github.com/Jammersmurph/More-Cosmonautics"
 description = '''An addon for Create: Cosmonautics, adding content and changing features.'''
 
+[[mixins]]
+config = "morecosmonautics.mixins.json"
+
 [[dependencies.morecosmonautics]]
 modId = "neoforge"
 type = "required"
 versionRange = "[21.1.265,21.2)"
 ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.morecosmonautics]]
+modId = "cosmonauticsdeepair"
+type = "optional"
+versionRange = "[1.0.2,)"
+ordering = "AFTER"
 side = "BOTH"
 
 [[dependencies.morecosmonautics]]
@@ -29,5 +39,26 @@ side = "BOTH"
 modId = "rocketnautics"
 type = "required"
 versionRange = "[26.08.307,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.morecosmonautics]]
+modId = "aero_player_tilt"
+type = "optional"
+versionRange = "[0.3.2,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.morecosmonautics]]
+modId = "aero_cam_sync"
+type = "optional"
+versionRange = "[1.4.0,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.morecosmonautics]]
+modId = "cosmowarp"
+type = "optional"
+versionRange = "[1.1.0,1.2)"
 ordering = "AFTER"
 side = "BOTH"

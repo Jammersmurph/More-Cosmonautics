@@ -1,0 +1,78 @@
+package io.github.jammersmurph.morecosmonautics.client;
+
+import io.github.jammersmurph.morecosmonautics.MoreCosmonautics;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
+import net.minecraft.commands.Commands;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.neoforged.neoforge.client.event.RenderPlayerEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
+import io.github.jammersmurph.morecosmonautics.movement.SpaceMovement;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.ChatFormatting;
+
+@EventBusSubscriber(modid = MoreCosmonautics.MOD_ID, value = Dist.CLIENT)
+public final class ClientEvents {
+    private ClientEvents() {}
+
+    @SubscribeEvent
+    public static void beforeTick(ClientTickEvent.Pre event) {
+        ZeroGView.preTick();
+    }
+
+    @SubscribeEvent
+    public static void afterTick(ClientTickEvent.Post event) {
+        ZeroGView.postTick();
+    }
+
+    @SubscribeEvent
+    public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+        ZeroGView.reset();
+    }
+
+    @SubscribeEvent
+    public static void alignSwimmingHead(RenderPlayerEvent.Pre event) {
+        var player = event.getEntity();
+        if (SpaceMovement.isFloating(player)) {
+            player.yBodyRot = player.yHeadRot;
+            player.yBodyRotO = player.yHeadRotO;
+        }
+    }
+
+    @SubscribeEvent
+    public static void withoutCameraSync(ViewportEvent.ComputeCameraAngles event) {
+        if (event.getCamera().getEntity() == Minecraft.getInstance().player) {
+            event.setRoll(event.getRoll() + ZeroGView.fallbackRoll());
+        }
+    }
+
+    @SubscribeEvent
+    public static void registerDiagnostics(RegisterClientCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("morecosmonauticsview").executes(context -> {
+            var player = Minecraft.getInstance().player;
+            if (player == null) {
+                return 0;
+            }
+            String report = TiltBridges.diagnostics(player);
+            MoreCosmonautics.LOGGER.info("Zero-G view diagnostic: {}", report);
+            player.displayClientMessage(Component.literal(report), false);
+            return 1;
+        }));
+    }
+
+    @SubscribeEvent
+    public static void warpDepartureHint(ItemTooltipEvent event) {
+        var item = BuiltInRegistries.ITEM.getKey(event.getItemStack().getItem());
+        if (item.getNamespace().equals("cosmowarp")
+                && (item.getPath().equals("warp_drive") || item.getPath().equals("test_drive"))) {
+            event.getToolTip().add(Component.translatable("tooltip.morecosmonautics.warp.departure")
+                    .withStyle(ChatFormatting.GRAY));
+        }
+    }
+}
