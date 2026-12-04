@@ -12,7 +12,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import io.github.jammersmurph.morecosmonautics.movement.SpaceMovement;
+import io.github.jammersmurph.morecosmonautics.compat.JetpackGate;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.ChatFormatting;
@@ -34,6 +36,20 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
         ZeroGView.reset();
+        HyperspaceSky.reset();
+        HelmetNavigationHud.reset();
+    }
+
+    @SubscribeEvent
+    public static void hyperspaceSky(RenderLevelStageEvent event) {
+        HyperspaceSky.render(event);
+        HelmetNavigationHud.capture(event);
+    }
+
+    @SubscribeEvent
+    public static void respawn(ClientPlayerNetworkEvent.Clone event) {
+        HyperspaceSky.reset();
+        HelmetNavigationHud.resetView();
     }
 
     @SubscribeEvent
@@ -64,6 +80,14 @@ public final class ClientEvents {
             player.displayClientMessage(Component.literal(report), false);
             return 1;
         }));
+    }
+
+    @SubscribeEvent
+    public static void disabledJetpackHint(ItemTooltipEvent event) {
+        if (JetpackGate.blocked(event.getItemStack())) {
+            event.getToolTip().add(Component.translatable("message.morecosmonautics.jetpack_disabled")
+                    .withStyle(ChatFormatting.RED));
+        }
     }
 
     @SubscribeEvent

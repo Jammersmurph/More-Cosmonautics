@@ -1,6 +1,7 @@
 package io.github.jammersmurph.morecosmonautics.client;
 
 import io.github.jammersmurph.morecosmonautics.movement.OrientationMath;
+import io.github.jammersmurph.morecosmonautics.compat.RagdollCompat;
 import io.github.jammersmurph.morecosmonautics.movement.SpaceMovement;
 import io.github.jammersmurph.morecosmonautics.network.ViewNetworking;
 import net.minecraft.client.Minecraft;
@@ -38,6 +39,13 @@ public final class ZeroGView {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null || !SpaceMovement.isDeepSpace(player.level())) {
             reset();
+            return;
+        }
+        if (RagdollCompat.isSeated(player)) {
+            // Do not decay our old roll over the native ragdoll camera.
+            active = false;
+            owner = null;
+            remainingRoll = 0;
             return;
         }
         if (!ClientSettings.FREE_LOOK.get() || !SpaceMovement.isFloating(player)

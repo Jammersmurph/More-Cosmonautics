@@ -14,12 +14,26 @@
     "SubLevelKineticTransferMixin",
     "KineticRelocationMixin",
     "ReentryDamageMixin",
-    "DeepSpaceInstanceTravelMixin"
+    "DeepSpaceInstanceTravelMixin",
+    "DeepSpacePositionTimeMixin",
+    "PlanetGravityRangeMixin",
+    "CosmonauticsShipThrustMixin",
+    "CosmonauticsBoosterThrustMixin",
+    "PropulsionShipThrustMixin",
+    "DeepSpaceCruiseMixin",
+    "CruiseEngineForceTotalMixin",
+    "RagdollGravityMixin",
+    "JetpackDisableMixin",
+    "DisabledJetpackUseMixin"
   ],
   "client": [
     "client.FloatingTurnMixin",
     "client.FloatingRendererMixin",
-    "client.FloatingInputMixin"
+    "client.FloatingInputMixin",
+    "client.HyperspaceScreenEffectMixin",
+    "client.HologramRouteMixin",
+    "client.HelmetNavigationHudMixin",
+    "client.DisabledJetpackJeiMixin"
   ],
   "injectors": {
     "defaultRequire": 1

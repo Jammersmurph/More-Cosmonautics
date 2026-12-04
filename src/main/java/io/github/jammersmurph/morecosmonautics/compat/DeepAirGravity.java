@@ -5,10 +5,12 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.fml.ModList;
 import org.joml.Vector3d;
+import org.joml.Quaterniondc;
 
 import java.lang.reflect.Method;
 import java.util.UUID;
@@ -25,6 +27,8 @@ import java.util.Set;
 public final class DeepAirGravity {
     private static Api api;
     private static boolean failed;
+    private static HostApi hostApi;
+    private static boolean hostFailed;
 
     private DeepAirGravity() {}
 
@@ -67,6 +71,42 @@ public final class DeepAirGravity {
         } catch (ReflectiveOperationException | LinkageError error) {
             fail(error);
             return false;
+        }
+    }
+
+    /** Server-only point sampling for physical ragdoll bodies, not the hidden seated player. */
+    public static Vector3d ragdollAcceleration(ServerLevel level, Object body, Vector3d worldPosition) {
+        Vector3d result = new Vector3d();
+        if (failed || hostFailed || !level.getServer().isSameThread()) return null;
+        if (api == null) return result; // Deep Air absent: native zero-G, no artificial gravity.
+        try {
+            if (hostApi == null) {
+                Class<?> container = Class.forName("dev.ryanhcode.sable.api.sublevel.SubLevelContainer");
+                Class<?> sublevel = api.locate.getReturnType();
+                hostApi = new HostApi(container.getMethod("getContainer", Level.class),
+                        container.getMethod("getAllSubLevels"), sublevel.getMethod("isRemoved"),
+                        api.pose.getReturnType().getMethod("orientation"));
+            }
+            Object container = hostApi.container.invoke(null, level);
+            if (container == null) return result;
+            boolean found = false;
+            for (Object host : (Iterable<?>) hostApi.all.invoke(container)) {
+                if (host == body || (boolean) hostApi.removed.invoke(host) || RagdollCompat.isRagdoll(host)) continue;
+                Object pose = api.pose.invoke(host);
+                Vector3d local = new Vector3d(worldPosition);
+                api.inversePosition.invoke(pose, local);
+                Object status = api.status.invoke(null, api.id.invoke(host), local, level.getGameTime());
+                if (!(boolean) api.hasGravity.invoke(status)) continue;
+                // Do not arbitrarily select a floor when powered compartments overlap.
+                if (found) return new Vector3d();
+                ((Quaterniondc) hostApi.orientation.invoke(pose)).transform(new Vector3d(0, -11, 0), result);
+                found = true;
+            }
+            return result;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
+            hostFailed = true;
+            MoreCosmonautics.LOGGER.warn("Ragdoll compartment gravity unavailable; keeping native ragdoll physics", error);
+            return null;
         }
     }
 
@@ -154,5 +194,6 @@ public final class DeepAirGravity {
     }
 
     private record Api(Method locate, Method pose, Method inversePosition,
-                       Method id, Method status, Method hasGravity) {}
+                        Method id, Method status, Method hasGravity) {}
+    private record HostApi(Method container, Method all, Method removed, Method orientation) {}
 }

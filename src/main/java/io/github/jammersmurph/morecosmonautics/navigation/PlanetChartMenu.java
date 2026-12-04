@@ -3,6 +3,7 @@ package io.github.jammersmurph.morecosmonautics.navigation;
 import io.github.jammersmurph.morecosmonautics.MoreCosmonautics;
 import io.github.jammersmurph.morecosmonautics.compat.ChartWarpPoints;
 import io.github.jammersmurph.morecosmonautics.compat.PlanetCatalog;
+import io.github.jammersmurph.morecosmonautics.compat.ShipCruiseBridge;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -19,6 +20,7 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 public final class PlanetChartMenu extends AbstractContainerMenu {
     private final SimpleContainer medium = new SimpleContainer(1);
@@ -27,6 +29,8 @@ public final class PlanetChartMenu extends AbstractContainerMenu {
     private final DataSlot height;
     private final boolean serverSide;
     private long lastWrite = Long.MIN_VALUE;
+    private long lastPlot = Long.MIN_VALUE;
+    private long lastHelmetWrite = Long.MIN_VALUE;
 
     public PlanetChartMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buffer) {
         this(id, inventory, buffer.readBlockPos(), readPlanets(buffer), buffer.readVarInt());
@@ -43,17 +47,17 @@ public final class PlanetChartMenu extends AbstractContainerMenu {
         serverSide = !inventory.player.level().isClientSide();
         height = addDataSlot(DataSlot.standalone());
         height.set(initialHeight);
-        addSlot(new Slot(medium, 0, 18, 112) {
+        addSlot(new Slot(medium, 0, 18, 108) {
             @Override public boolean mayPlace(ItemStack stack) { return ChartWarpPoints.isMedium(stack); }
             @Override public int getMaxStackSize() { return 1; }
         });
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 9; column++) {
-                addSlot(new Slot(inventory, column + row * 9 + 9, 18 + column * 18, 144 + row * 18));
+                addSlot(new Slot(inventory, column + row * 9 + 9, 18 + column * 18, 142 + row * 18));
             }
         }
         for (int column = 0; column < 9; column++) {
-            addSlot(new Slot(inventory, column, 18 + column * 18, 202));
+            addSlot(new Slot(inventory, column, 18 + column * 18, 200));
         }
     }
 
@@ -131,6 +135,65 @@ public final class PlanetChartMenu extends AbstractContainerMenu {
                     planet.name(), x, y, z), false);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
             MoreCosmonautics.LOGGER.error("Cannot write planetary chart destination", error);
+            tell(player, "unavailable");
+        }
+    }
+
+    public void plot(ServerPlayer player, Optional<ResourceLocation> destination) {
+        if (player.containerMenu != this || !stillValid(player) || player.isSpectator()) {
+            return;
+        }
+        long tick = player.level().getGameTime();
+        if (lastPlot != Long.MIN_VALUE && tick - lastPlot < 5) {
+            return;
+        }
+        lastPlot = tick;
+        try {
+            PlanetOption planet = destination.isEmpty() ? null
+                    : PlanetCatalog.discover(player.getServer()).stream()
+                            .filter(option -> option.dimension().equals(destination.get())).findFirst().orElse(null);
+            if (destination.isPresent() && planet == null) {
+                tell(player, "unavailable");
+                return;
+            }
+            var blockEntity = player.level().getBlockEntity(table);
+            if (blockEntity == null) return;
+            // Check the synchronization API before modifying any persistent data.
+            var sendData = blockEntity.getClass().getMethod("sendData");
+            ShipCruiseBridge.plot(blockEntity, destination);
+            ChartRoute.write(blockEntity.getPersistentData(), destination);
+            blockEntity.setChanged();
+            sendData.invoke(blockEntity);
+            if (planet != null) {
+                // Explicit Plot selects the caller's helmet target, never another crew member's.
+                PersonalPlanetTarget.write(player.getPersistentData(), destination);
+                HelmetTargetEvents.sync(player);
+            }
+            player.displayClientMessage(planet == null
+                    ? Component.translatable("message.morecosmonautics.chart.route_cleared")
+                    : Component.translatable("message.morecosmonautics.chart.route_plotted", planet.name()), false);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
+            MoreCosmonautics.LOGGER.error("Cannot update hologram course", error);
+            tell(player, "unavailable");
+        }
+    }
+
+    public void trackHelmet(ServerPlayer player, Optional<ResourceLocation> destination) {
+        if (player.containerMenu != this || !stillValid(player) || player.isSpectator()) return;
+        long tick = player.level().getGameTime();
+        if (lastHelmetWrite != Long.MIN_VALUE && tick - lastHelmetWrite < 5) return;
+        lastHelmetWrite = tick;
+        try {
+            PlanetOption planet = destination.isEmpty() ? null : PlanetCatalog.discover(player.getServer()).stream()
+                    .filter(option -> option.dimension().equals(destination.get())).findFirst().orElse(null);
+            if (destination.isPresent() && planet == null) { tell(player, "unavailable"); return; }
+            PersonalPlanetTarget.write(player.getPersistentData(), destination);
+            HelmetTargetEvents.sync(player);
+            player.displayClientMessage(planet == null
+                    ? Component.translatable("message.morecosmonautics.helmet.cleared")
+                    : Component.translatable("message.morecosmonautics.helmet.tracking", planet.name()), true);
+        } catch (RuntimeException | LinkageError error) {
+            MoreCosmonautics.LOGGER.warn("Cannot set personal helmet target", error);
             tell(player, "unavailable");
         }
     }

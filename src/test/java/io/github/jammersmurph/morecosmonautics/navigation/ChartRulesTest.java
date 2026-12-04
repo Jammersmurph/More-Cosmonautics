@@ -58,9 +58,15 @@ class ChartRulesTest {
     }
 
     @Test
-    void travelCompressionIsEnabledByDefaultAndConfigurable() {
-        assertEquals(20, NavigationSettings.DEEP_SPACE_TRAVEL_TIMESCALE.getDefault());
+    void legacyTravelCompressionDefaultsNativeAndShipBoostIsConfigurable() {
+        assertEquals(1, NavigationSettings.DEEP_SPACE_TRAVEL_TIMESCALE.getDefault());
         assertSame(NavigationSettings.DEEP_SPACE_TRAVEL_TIMESCALE,
                 NavigationSettings.SPEC.getValues().get("deepSpaceTravelTimescale"));
+        assertEquals(1.0, NavigationSettings.SPACE_SHIP_THRUST_MULTIPLIER.getDefault());
+        assertSame(NavigationSettings.SPACE_SHIP_THRUST_MULTIPLIER,
+                NavigationSettings.SPEC.getValues().get("spaceShipThrustMultiplier"));
+        assertEquals(1000, NavigationSettings.DISTANCE_COMPRESSION.getDefault());
+        assertSame(NavigationSettings.DISTANCE_COMPRESSION,
+                NavigationSettings.SPEC.getValues().get("deepSpaceDistanceCompression"));
     }
 }

@@ -53,8 +53,8 @@ integration testing.
 - Without Deep Air installed, startup and ordinary zero-gravity drift still work.
 - Propulsion engines on identical ships: compare acceleration and coasting in deep
   space against Cosmonautics engines, accounting for thrust rating, fuel, and mass.
-  Verify unchanged behavior in every other dimension. No propulsion patch or config
-  change is included: the reference config already disables its space penalties.
+  Verify unchanged behavior in every other dimension. The addon now applies the
+  configured engine impulse boost in deep space, without editing Propulsion's config.
 
 ## Current verification boundary
 
@@ -144,24 +144,416 @@ prove rendered camera, hitbox or third-party network integration correctness.
 - Unit tests cover coordinate parsing/bounds, server-height placement, deterministic
   point identity and config defaults, not actual GUI or optional-mod integration.
 
-## 0.6.0: deep-space travel time compression
+## Hologram destination bearing
 
-- Confirm `morecosmonautics-server.toml` contains `deepSpaceTravelTimescale = 20`
-  (or `1` to disable) and that `/morecosmonautics status` reports the same value.
-- Launch into deep space with a disposable ship and check `logs/latest.log`: there
-  must be no `Could not apply deep-space travel time compression` warning.
-- Time a route at `1` and at a higher value on fresh instances. The higher value must
-  shorten the trip in real time while ship acceleration, top speed, planet sizes,
-  apparent distances and transition altitudes stay unchanged.
-- Confirm a planet still captures/crashes the ship and transitions to its surface;
-  high values must not skip the transition shell at normal ship speeds.
-- Use native `/rn timescale <n>` and `/rn reset`: the addon must preserve an explicit
-  non-default override instead of replacing it on the next tick.
-- Leave and re-enter deep space after changing the setting; the new instance should
-  pick up the new value. Instances created before the change keep their timescale
-  until recreated or adjusted with `/rn timescale`.
-- Planet surfaces and other dimensions must keep native real-time ticking. The
-  setting changes only deep-space universe time.
+- Open the chart: verify the angled solar-system map shows the native star,
+  real orbit curves, planets, and datapack worlds, with a compact controls/media/
+  inventory panel. The normal 240-pixel-high GUI should fit without losing hotbar slots.
+- Click a destination marker; its name and cyan highlight should agree with the
+  selector. Search/cycle to a moon and verify its parent system is revealed.
+  Focus/right-click should inspect a local system; System resets the view.
+  Start a left drag on empty map space and verify panning actually moves the view.
+  Continue dragging/release outside the viewport: the gesture should remain map-only
+  and must not drop or quick-craft inventory items. Drags starting on inventory
+  slots and carried stacks must not pan the map. Resize/reopen to check capture resets.
+  Zoom only inside the map, without changing table scroll settings.
+  Hover a planet/empty location off-centre and scroll both directions: the point
+  under the mouse must stay anchored, including after panning and at zoom limits.
+  Drag after a large cursor-centred zoom: no snap back to old pan bounds.
+- Stars and decorative bodies must not become landable destinations. Verify
+  selecting a marker alone does not warp, edit media, or change the physical
+  hologram's course; Plot course applies it using the existing server checks.
+- Check the red deep-space position/motion arrow and dashed course preview. Orbit curves
+  and markers should share the same frame/date and remain aligned as time advances.
+  Surface dimensions must not show a fabricated spacecraft position.
+- Turn the camera without thrust: the red arrow must not follow the view. Reverse
+  cruise motion and verify its direction changes. Focus a moving planet: arrow
+  direction must still use the departure-relative cruise vector, projected with
+  the same map angle. Zero/unavailable projected motion gets a dot, not fake heading.
+  Overlap the ship's marker with a planet and verify the red icon remains on top.
+- Resize the window/change GUI scale, then repeat slot pickup/shift-click, X/Z
+  input, keyboard search, Escape, record, plot and clear. Preserve selected target
+  and coordinate text across resizing. No arrival-height message should reappear.
+- If native universe data is missing or an API bridge fails, show an unavailable/
+  waiting map rather than fake planets; the searchable server catalog remains usable.
+- Select Moon, a planet, or a loaded datapack world and choose **Plot course on
+  hologram** without inserting media. Close the chart: a cyan dashed line, arrow,
+  destination ring and name should appear on that table.
+- Select another destination and plot again; verify the old guide disappears.
+  Clear the course and verify native planet/orbit/velocity rendering is unchanged.
+- Zoom out/in with native scroll controls. A distant target should show a bearing
+  at the edge marked `off chart; zoom out`; zooming out far enough reveals the
+  actual scaled destination, never a fake/repositioned planet.
+- Verify the guide follows live orbital motion and your ship's universe position.
+  Test on ground and aboard a rotating/moving assembled ship; lines must stay
+  aligned with the native hologram, without applying the ship rotation twice.
+- Two tables may select different planets. Viewers of the same table should see
+  the same selected course. Check chunk unload/reload, save/reload, and a warp or
+  atmosphere transfer preserves the table's selection.
+- Remove a selected planet's datapack and reload: no stale route should be drawn.
+  A forged selection, stale menu ID, spectator, or player out of reach must not
+  change table data; server validates destinations against the live catalog.
+- Recording media still uses X/Z plus the server's arrival Y and must not consume,
+  replace, or automatically enable a course. Plot/clear must not edit warp media.
+- The line is a planet-center bearing, not an intercept trajectory, safe path,
+  steering command, or automatic warp. No coordinates/physics are changed.
+- With a course selected in deep space, verify there is no added look arrow.
+  Turn the camera without applying thrust: the native magenta orbital-velocity
+  vector and measured closing speed must not change merely because you looked around.
+  Normally only live `Distance to target` is shown. Open F3: detailed speed, clock,
+  frame and legend should appear. Shrinking range is green; growing/barely-changing
+  range is amber. Close F3: all debug-only rows disappear, but distance keeps updating.
+  The normal display must retain distance even if velocity integration is unavailable.
+- Compare `/morecosmonautics status` with the hologram's actual time scale and frame.
+  An old configured `deepSpaceTravelTimescale = 20` must not activate time
+  acceleration: actual clocks remain `1` unless explicitly changed with a native command.
+- Approach a moving planet, coast sideways, and coast away. Verify the orbital
+  range and approaching/away state follow relative orbital velocity, not camera
+  orientation. Ground/unsynchronized readouts must say unavailable, not zero.
+- Test native `/rn timescale 0`, `1`, `20`, and a negative value on a disposable
+  instance. The actual scale and simulated orbital rates must reflect that override.
+  Rates assume 20 TPS, refer to the instance orbit rather than local ship speed,
+  and must not be presented as a collision-safe ETA.
+
+## Experimental hyperspace sky (default off)
+
+- With `experimentalHyperspaceSky = false` in `morecosmonautics-client.toml`,
+  CosmoWarp's existing screen effect must be unchanged.
+- Enable it, charge a drive from deep space, and look around in first/third person:
+  a surrounding blue tunnel should replace the sky, with ship blocks, players,
+  transparent windows, and the held item rendering normally in front.
+- Look sideways/backwards: the tunnel axis must not track the camera after charge start.
+- Verify the native overlay is not stacked on top. The sky must end on cancellation,
+  failed warp, successful warp, disconnect, and respawn, with no stuck tint/depth state.
+- Disable mid-charge: native visuals should resume. Reenable and repeat the test.
+- Check ordinary planets, no-CosmoWarp startup, resource reload, window resizing,
+  Fabulous graphics, and any shader packs separately.
+- This effect does not create a transit dimension, postpone teleportation, change
+  energy consumption, or alter the existing departure/destination rules.
+
+## Planetary gravity range and escape regression
+
+- Landable planet/moon pull must end at most **10,000 blocks/metres beyond the
+  native reentry shell** (30,000 m above a surface with a 20,000 m transition height).
+  This is not 10,000 km. Verify Vesper no longer retains its frame tens of thousands
+  of kilometres out. Existing instances should naturally change frame on orbital
+  initialization/propagation without teleporting players or resetting position/velocity.
+- Gravity strength inside the region, atmosphere/reentry heights, radius, orbit
+  spacing and local ship physics must remain native. Repeat on Moon, Overworld and
+  other loaded datapack worlds, including an inbound return trip.
+- Test both native sphere and cube shapes. In cube mode check rotating faces, edges
+  and corners: launching at a corner must not place the ship outside gravity merely
+  because a center-radius sphere was used, and entry must not skip the native shell.
+- Client hologram/orbit predictions should agree with server frame changes. Check
+  startup/gameplay logs for `Planetary gravity range cap unavailable`; any such
+  warning means native-range fallback, not successful range-limit testing.
+- With default clock settings, ascend past the *unchanged* native transfer height.
+  The instance must remain at `1` in both planetary and stellar frames; verify
+  the ship can continue climbing instead of immediately returning to the atmosphere.
+- Repeat on the Overworld, Moon, and a datapack world; test with a real assembled
+  rocket as well as an unmounted player. No boundary offset or player boost is allowed.
+- Continue beyond the planet's gravitational influence into the star's frame.
+  The clock must stay at `1`; engine thrust follows the configured multiplier
+  (native at the default `1`).
+- Approach another planet at a safe speed and brake with reverse engines; native
+  reentry must still work. Ship engines return to native force in the surface dimension.
+- `/rn timescale` and `/rn reset`, including setting an already-current value,
+  must preserve manual control across subsequent planetary/star frame changes.
+
+## Ship-only deep-space engine boost
+
+- Start with a disposable balanced ship, unfrozen, far from other ships. Use a low
+  throttle and compare the default `spaceShipThrustMultiplier = 1` against an
+  explicitly enabled boost (start low, for example `2`, before testing higher values).
+  At identical mass/throttle, physical acceleration and reverse-engine braking should
+  increase proportionally; there must be no instant change of existing velocity.
+- Repeat with Cosmonautics rocket, creative and mount engines, its separately
+  implemented booster, and Create Propulsion liquid, solid, ion, creative and
+  vector engines. Verify each impulse is multiplied ONCE, not squared.
+- RCS and single RCS must remain native; check steering sensitivity. Off-center
+  boosted engines will legitimately produce more torque, so test symmetric layouts.
+- Disable an engine: no new force may appear from the addon. Fuel use, ignition,
+  throttle, nozzle position and exhaust visuals must remain native at either factor.
+- Verify atmospheric/surface-dimension thrust stays native (Overworld, Moon and a
+  datapack world), including on ascent before deep-space transfer and after reentry.
+  Player jetpacks, leg thrusters and unmounted travel must not receive this boost.
+- Set the live factor to `1`: native impulse should resume without restart.
+  Freeze a ship with the creative staff: boosted engines must not bypass freezing.
+- `/morecosmonautics status` must show the configured engine factor and actual
+  native clock. Old `deepSpaceTravelTimescale = 20` is ignored; explicit native
+  `/rn timescale` and `/rn reset` overrides still work.
+- Confirm celestial radii/spacing, gravity/reentry heights, charted arrival
+  coordinates and nominal distance units are unchanged. Use
+  `deepSpaceDistanceCompression = 1` to isolate engine-force measurements.
+- Verify startup with the optional Propulsion mod absent and on a dedicated-server
+  loading path. Check game logs for mixin failures and thrust-owner lookup warnings.
+- Build/unit tests do not prove these engine hooks, acceleration, braking, or high-speed
+  arrival safety work in-game. Record actual measured results separately.
+
+## Experimental empty-space compression
+
+- Use a disposable ship/world and leave `spaceShipThrustMultiplier = 1`.
+  Compare compression factors `1` and `1000` at identical physical cruise speed.
+  Far from bodies, reference-relative navigation displacement
+  should approach 1,000x while physical velocity and the clock remain unchanged.
+- Repeat while the native controlling frame is a gas giant, including far beyond
+  its physical radius: empty-space compression must not require a star frame.
+- Ascend from Earth, the Moon and a datapack planet: near-body travel and
+  native atmosphere/reentry heights must remain unchanged. Coasting with only
+  inherited departure-planet drift must not produce a free 1,000x drift boost.
+- Approach a body from a cube face, edge and corner; repeat with sphere geometry.
+  Include a path whose unbounded compressed endpoints both lie outside the body.
+  Added movement must stop outside the protected envelope, then native movement
+  must take over. Test several intervening bodies: earliest contact wins.
+- Brake, reverse and turn while cruising; verify no stored velocity jump at
+  entry/exit. Compression does not make unsafe native velocities collision-proof.
+- Steering audit: compare `/morecosmonautics status` before/during equal-duration
+  forward, reverse and lateral burns, first at factor 1 then 1000. Record the last
+  nonzero native ship-to-orbit delta's signed components/frame/age and the physical
+  cruise vector. Native export is gated by the ship's local space-box boundary:
+  verify whether the burn is still changing only local motion before blaming
+  compression for a delayed orbital direction change. No global thrust change,
+  artificial damping, new player motion model or autopilot is part of this test.
+- With the immediate handoff enabled at factor 1000 outside protected regions,
+  reverse and lateral engine burns must now reach the orbital queue during the
+  native force-application step, even near the box centre. Do not wait for the
+  opposite boundary. Compare physical delta-v with factor 1 native handling;
+  only its time of handoff changes, not the delivered engine impulse.
+- Repeat Cosmonautics engines/boosters and Propulsion engines, using multiple
+  physics substeps and several engines firing together. Check an off-center engine:
+  angular impulse must remain native, while its translation is transferred once.
+  At a boundary, a transferred engine delta must not be exported a second time.
+  Frozen ships and rejected/capped forces must not acquire new orbital thrust.
+  Propulsion RCS/drag in the same native force total must not be transferred.
+- Verify handoff falls back to native inside sphere/cube protected regions, at
+  factor 1, under non-1 manual clocks, or for conflicting shared courses. Verify
+  an off-course ship outside these regions can still brake/turn using the handoff
+  while its added cruise displacement stays disabled.
+- Bridge regression tests simulate delivered braking to zero, reversal and both
+  lateral axes at factors 1 and 1000. Rebasing must preserve each new physical
+  velocity exactly, never restore the old heading, multiply momentum, or advance
+  the clock. Signed transfer diagnostics must not count the added displacement
+  as another physical impulse. These fixtures are not an in-game force-transfer test.
+- Save/reload in empty space: position and departure reference must persist.
+  Disable compression live and verify native traversal resumes without relocation.
+  `/rn timescale 0`, `20` and negative values must suspend mapping; preserve
+  explicit `/rn timescale 1` and `/rn reset` ownership behavior.
+- Compare the sky, map marker, native hologram velocity arrow, route distance and
+  F3 navigation speed with observed displacement. The red chart arrow follows
+  departure-relative cruise motion used by the boost, never camera heading. Check interpolation
+  and orbit previews for jumps or discrepancies, especially near envelope crossings.
+- Outside F3 retain target distance without detailed telemetry. In F3 compare
+  physical cruise speed, effective cruise speed and active mapping factor.
+- Hover the red map arrow/dot with F3 closed: show departure-relative cruise speed,
+  selected-target centre distance, current-closing-speed ETA, active compression
+  and its limiting body/status. Test no target, approaching, receding, sideways,
+  paused clock and missing motion. ETA is explicitly an estimate excluding future
+  braking/course/scale changes, not a guarantee. Near each body compression reads 1x;
+  a swept approach can show an intermediate clipped factor before reaching 1x.
+- Plot a course aboard a ship, close the chart, and test toward/sideways/away burns:
+  compression must follow full 3D cruise alignment toward the live target,
+  not a separate Sol-relative/target-closing veto. Turning the camera or selecting
+  another planet without Plot must have no effect. Clear immediately restores
+  native 1x travel; an uncharted ship must never receive compressed displacement.
+- At a fixed physical cruise speed far from protected bodies, compare course errors
+  of 0°, 15°, 30°, 45°, 60° and 90°. Active factor must decrease smoothly as
+  `1 + (maximum - 1) * cos(error)^4`; full factor requires precise travel alignment.
+  Check both sides of the 3D course and vertical motion. Map flattening must not
+  affect the limiter or boost. Readouts, map velocities,
+  added server travel and client extrapolation must use the same scaled factor.
+  Target closing speed must still inform ETA, but a negative closing speed must
+  not veto a boost when the cruise arrow is aligned. No physical velocity,
+  steering or engine force may be changed.
+- At 100 km, 50 km, 10 km and zero gap outside the target's protected envelope,
+  verify smoothstep approach weights of 1, 0.5, 0.028 and 0. At zero gap the
+  factor must be exactly 1x. Repeat with cube faces, edges and corners. Preserve
+  existing native gravity and reentry boundaries, and sweep intervening bodies.
+- Have two crews plot different routes in different native instances: independent
+  gates, no global/player-owned target. In one shared instance, differing targets
+  (or one targeted and one uncharted ship) force 1x for the shared orbit. Matching
+  courses permit the normal direction gate. Unknown unloaded occupants fail closed;
+  known saved unloaded courses must continue to participate in consensus.
+- Save/reload, unload/reload a ship, and transfer surface/deep-space dimensions.
+  Check native ship userdata preserves its course and unrelated mod userdata.
+  Ship identity, not whichever player is looking at the table, owns the course.
+  Stationary tables and recording/copying warp points must not affect cruise targets.
+- On upgrade, explicitly re-plot an old table route to create ship-owned metadata.
+  Check optional packet version 3 course/conflict/braking-limit data is copied to predictions;
+  truncated/unsupported metadata falls back rather than inferring a target.
+- Unit tests cover swept geometry, reference-relative displacement, optional packet
+  metadata/truncation, copying and anchor persistence. Reflection-contract checks
+  cover public signatures, not mixin application or live client/server behavior.
+  Record startup and gameplay results separately; inspect logs for cruise fallback
+  warnings. Native/older packets with no trailer must not enable mapping.
+
+## Jetpack disable toggle
+
+- Default `disableCosmonauticsJetpack = false`: native jetpack crafting, creative/JEI,
+  equipping, activation, fuel, backtank air and armor attributes must remain unchanged.
+- Set true in the server config and restart. Confirm the canonical crafting recipe
+  and alternate datapack recipes producing `rocketnautics:jetpack` are absent both
+  server-side and in recipe-book/JEI views. Repeat `/reload` and reconnect.
+- Creative parent/search tabs and JEI 19 must hide every fuel/component variant.
+  Test without JEI too; no optional JEI classes may load on a dedicated server.
+- Keep an existing fueled/active jetpack in inventory before enabling. Its stack,
+  components and fuel must survive; normal right-click/armor-slot equipping must fail.
+  If already worn or forced into a slot, activation, thrust, fall-reset/jetpack speed
+  limiting, backtank air and attribute bonuses must remain disabled. Show a tooltip.
+- Test in Earth, Moon and deep space. Other mods' jetpacks, leg thrusters, ordinary
+  Create backtanks and ship engines must retain native behavior. Restore false and
+  restart; recipes/functionality and preserved stack fuel must return.
+- Automated identity/config tests do not prove runtime mixins or item-browser refresh.
+
+## Arrival course completion
+
+- Plot a target and fly to its existing protected envelope. Verify automatic
+  clearing of native ship userdata and matching hologram routes, no course-based
+  compression/brake on departure, and unchanged personal helmet target.
+- Test native sphere faces and cube faces/edges/corners, with compression enabled
+  and disabled. Do not enlarge gravity, atmosphere or reentry shells.
+- Check both before and after propagation so fast native steps cannot enter the
+  arrival region and transfer to the surface without completing the course.
+- Arrival must not brake physical momentum, cut thrust, change position/date, alter
+  equipment controls, clear another crew's different target, or select a new course.
+- Complete a known unloaded ship's course, save/reload, then load it. Clear only
+  its still-matching target; an explicit replacement course must not be overwritten.
+  Unknown unloaded occupants must still fail closed. Test client course metadata
+  updates even with compression 1 and height limiting disabled.
+
+## Sable Ragdolls compatibility
+
+- With Sable Ragdolls 0.8.1 installed, confirm the compatibility-enabled log message.
+  Without the mod, startup, movement and server loading must remain unaffected.
+  No local Prism JARs are needed for normal CI compilation/tests.
+- Compare ragdoll falls on Earth, Moon and a datapack world with different gravity.
+  Falls must follow native dimension/altitude gravity, not an extra universal Earth
+  force. Repeat above the atmospheric gravity fade. Do not change planetary definitions.
+- In empty deep space, release player, playerless/corpse and mob ragdolls: no
+  added downward acceleration or damping, and native joints/grabs/motors remain usable.
+- Bring ragdolls into a sealed powered Deep Air gravity compartment. Torso and
+  limbs should accelerate equally despite different masses, toward the host's
+  local down. Roll the host and verify the force rotates with the floor, not
+  with an independently spinning limb. Test different Sable physics substep counts.
+- Leave the compartment, cut power, break the seal and restore it. Gravity should
+  follow authoritative compartment status (including upstream scanner/cache latency),
+  not the hidden player's old position. No oxygen effect may be granted.
+  Overlapping powered compartments on different hosts must not choose an arbitrary floor.
+- Ragdoll aboard a ship with a plotted course: its limbs must not create a course
+  conflict. Repeat unload/reload/save/reconnect; unknown real ship occupants still
+  prevent compression. A ragdoll-only instance must not acquire ship-only height or
+  off-course caps. Do not treat ordinary uncharted spacecraft as passengers.
+- Enter/exit ragdoll mode while rolled in zero-G. Let the ragdoll mod own camera,
+  pose, rendering and controls with no lingering addon roll. Test first/third-person
+  views, recovery and respawn. Preserve native grabs, equipment, fuel and damage.
+- Automated math/consensus/persistence tests and local client-forbidden API
+  resolution checks do not prove runtime mixin application or this gameplay matrix.
+  Only singleplayer testing is currently authorized.
+
+## Personal helmet waypoint and cursor tooltip
+
+- With no explicit HUD disable, select/Plot a target, enter deep space and wear the
+  helmet: tracking must enable the native HUD automatically. Repeat surface return,
+  reconnect and helmet removal/re-equip. No helmet/target must not invent a marker.
+- Toggle the native HUD off with Y, re-Plot/change targets, change dimensions and
+  restart: remain disabled. Toggle on again: clear the saved preference and allow
+  future auto-enable. An attempted toggle outside deep space must not change the preference.
+
+- Select a catalog planet and press Track HUD. Confirm that it changes only the
+  requesting player's saved personal planet, not ChartRoute table data, native
+  ship userdata, cruise consensus, warp crystals/cards, or another player's target.
+  Mere chart selection must not set a HUD target. Invalid/removed IDs, stale menu
+  IDs, out-of-range tables and spectator requests must be rejected server-side.
+- With only a native Cosmonautics helmet equipped in deep space, enable the native
+  helmet HUD and close the chart. The existing ORB/ALT/SPD/ECC block must remain
+  intact; three appended lines show target/name+distance, CRS, and estimated ETA.
+  No new panel, oxygen/breathability effect or camera/alignment control is added.
+- Plot course must also set only the plotting player's personal target after server
+  validation. Clear course must leave that personal target intact. Loading an old
+  save must not silently add a personal target; re-Plot or Track HUD explicitly.
+- Look toward the planet: a small hollow marker should match its sky bearing.
+  Turn it off-screen or behind you: the edge chevron must remain on the correct
+  side, not mirror across the crosshair. Test camera yaw, pitch, roll, dynamic FOV,
+  GUI scales/window resizing and at extreme astronomical distances.
+- Remove the helmet, toggle the native HUD off, use F1, open a menu, or enter a
+  surface dimension: additions hide. Reequip/re-enable/return: target resumes.
+  Test reconnect, death/respawn and dimension changes. Logout must clear client
+  state before joining a different world/server, including with the same planet ID.
+- Test positive/zero/negative target closing speeds: ETA is explicitly an estimate
+  or unavailable, not invented. Native SPD and effective departure-relative CRS
+  may differ legitimately under compression. No arbitrary landing/XYZ target is sent.
+- With two players tracking different planets on the same ship, verify private
+  target updates and unchanged ship course. Only local singleplayer startup/
+  gameplay is authorized for now; multiplayer behavior remains an unverified test.
+- Hover the red chart marker near the centre, corners and bottom edge. Compact
+  speed/distance/ETA/boost text must follow the actual cursor, like an item tooltip.
+  Hold Shift to reveal diagnostics. There must be no duplicate widget-top tooltip,
+  no overlap with inventory hit regions, and no change to map drag/cursor zoom.
+- Unit tests cover private NBT/packet ownership, optional-target round trips,
+  projection/behind-camera handling, and compact tooltip contents. These do not
+  prove native helmet mixin application, visibility gates or sky/HUD alignment.
+
+## Hard orbital-height boundary
+
+- In empty deep space with a loaded ship, approach root Y +/-10,000,000 metres.
+  Outward orbital Y velocity must stop at the boundary and travel must not exceed it.
+  Root X/Z velocity, time, fuel, torque and native thrust settings must stay unchanged.
+  Repeat above/below the plane and with strong sustained thrust against each wall.
+- Repeat at compression 1 and 1000, with no course and with a plotted course:
+  both native and compressed travel must respect the same boundary. Clear course
+  must not disable the height boundary, but must still disable off-course braking.
+- For an old ship already far above/below the band, verify no snap-back on load.
+  Inward flight is allowed, outward motion is stopped, and crossing through the
+  opposite boundary is clipped. Nothing restores the removed Y momentum later.
+- Test inclined moons/fixed high-Y custom planets: the live band must widen to
+  include their centres and protection clearance. Do not move the bodies.
+  Test cube and sphere geometry; near protected bodies the boundary stays inactive.
+- Set `deepSpaceShipHeightLimit = 0`, use non-1 manual clocks, remove all loaded
+  ships or leave deep space: boundary enforcement must be inactive. A normal
+  player-only instance must never acquire the constraint.
+- Client interpolation/map position predictions must not visibly cross the wall
+  before the next native synchronization. Reconnect/settings changes must synchronize
+  the boundary metadata even when compression is disabled.
+- Automated tests cover clipping, both momentum signs, legacy outward/inward travel,
+  full compressed propagation, native-only prediction, custom-body expansion and
+  metadata round trips. They do not replace in-game flight and visibility checks.
+
+## Off-course braking assist
+
+- Plot a ship course and get outside protected body regions. With the default
+  `offCourseShipSpeedLimit = 100`, exceed 45° of 3D course error: physical
+  departure-relative cruise should be reduced to 100 m/s, with compression at 1x.
+  The remaining vector must keep its direction; position, clock and inherited
+  planetary orbital motion must not jump. This is deliberate braking, not drag.
+- Use engine impulses to turn back within 45°: the cap releases, without restoring
+  old speed. Alignment-graded compression resumes when its other conditions allow.
+  Compare 44°, 45°, 46°, sideways and reverse cases.
+- With braking enabled, compare 40°, 42.5° and 45°: the added boost is additionally
+  weighted by 1, 0.5 and 0, smoothly. Watch repeated crossings for a large boost
+  toggle. The explicit physical 100 m/s clamp beyond 45° remains active braking.
+- Clear the ship course while off course: no further speed clamp, no compression.
+  Confirm old 36 km/s drift is not resurrected. Your personal helmet target must
+  neither enable this ship cap nor count as a compression course.
+- Repeat with no loaded ships, conflicting/unknown shared courses, near planets,
+  in surface dimensions, at limit 0 and under manual non-1 clocks: no braking.
+  Client predictions may suppress compression using synchronized limit metadata,
+  but must never independently modify physical velocity.
+- Test local player jetpacks/RCS/equipment and native engine force/fuel/torque:
+  no new per-entity/local speed cap or thrust multiplier. Only the server-owned
+  native ship instance's off-course cruise vector is affected.
+- Compare the gold TARGET diamond with the cyan CRUISE cross. The native world-space
+  velocity square must disappear only while replacement guides are valid, returning
+  without a personal target or if live navigation data fails. Native controls remain
+  untouched. Select a different personal HUD planet than the
+  ship course: show HUD ONLY, with no automatic course change. Match them by
+  explicit Plot course and confirm the warning clears.
+- Compare waypoint bearing against native sky while rolling/riding a tilted ship,
+  changing FOV and enabling native view effects. Use the actual rendered view/
+  projection once; no reconstructed-camera or double-rotation projection.
+- Saved-flight regression: Earth bearing `(169056441.54, -324876509.93, -463578470.90)`
+  and departure-relative cruise `(7.12845, -99.63021, -4.79659)` must report about
+  52.706° (not the flattened map's 132.030°). That drift still qualifies for braking.
+  A true Earth-directed 500 m/s vector must remain uncapped with full boost outside
+  protected regions. Automated fixtures cover both cases; live flight is still required.
 
 ## 0.5.0: expedition worlds datapack
 

@@ -1,11 +1,13 @@
 package io.github.jammersmurph.morecosmonautics.movement;
 
 /**
- * Time compression for deep-space instances.
+ * Bounds for interplanetary time compression (never automatic planetary-flight compression).
  *
  * <p>Cosmonautics advances each instance's universe clock independently. Raising that
- * clock's timescale covers the same universe distances in less real time without
- * changing thruster force, ship momentum, planet positions or rendered distances.</p>
+ * clock's timescale covers the same universe distances in less real time. It also
+ * accelerates orbital gravity relative to real-time engine ticks, so automatic
+ * compression must be limited to stellar frames by {@link TravelTimeControl} and
+ * the compatibility bridge. Atmosphere/transition thresholds remain untouched.</p>
  */
 public final class TravelTimeScale {
     public static final int MIN_TIMESCALE = 1;

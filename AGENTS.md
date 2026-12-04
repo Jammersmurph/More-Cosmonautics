@@ -9,19 +9,90 @@
 - The core uses NeoForge APIs. Optional Deep Air integration resolves public methods
   reflectively; do not make CI depend on local Prism files.
 - Movement and gravity overrides are scoped to exactly `rocketnautics:deep_space`.
+- Automatic travel time acceleration is retired. Keep addon-managed clocks at 1x;
+  preserve explicit `/rn timescale` and `/rn reset` overrides. Never enlarge
+  atmosphere/reentry boundaries.
+- User-authorized experimental empty-space compression uses
+  `deepSpaceDistanceCompression` (default 1000; 1 disables), without shrinking or
+  relocating celestial bodies. Preserve physical velocity, forces and nominal
+  navigation units; sweep added travel against protected body/reentry envelopes.
+  Do not multiply inherited departure-planet orbital drift. Explicit non-1 native
+  clock overrides suspend compression. Keep server/client travel metadata consistent.
+- Cruise courses belong to ships in native Sable userdata, not players or a global
+  setting. Only explicit Plot/Clear actions or target arrival completion change them. Without a course, travel
+  stays at native 1x; with one, use full 3D departure-relative cruise alignment
+  toward the live target, shared with the helmet guides. The red chart arrow is
+  only a flattened visualization, never the control plane. Target closing speed
+  informs ETA only, not a separate boost veto. Shared native instances
+  with conflicting/unknown ship courses stay at 1x; never pick one crew's target.
+  Scale added travel smoothly by cos(course error)^4; never steer or scale physical momentum.
+  Taper added travel over the final 100 km outside the target's protected envelope,
+  reaching 1x at that envelope without changing native gravity/reentry boundaries.
+  On reaching that existing protected envelope, clear the arriving ship's native
+  course and matching chart routes, including deferred completion for known unloaded
+  ships. Never clear another target or a player's personal HUD target. Do not stop
+  engines, brake physical momentum, alter clocks or resume the completed course later.
+- User-authorized ship-only off-course braking assist caps physical departure-relative
+  cruise at `offCourseShipSpeedLimit` (default 100 m/s; 0 disables) when 3D course
+  error exceeds 45 degrees. Hold compression at 1x while off course under this rule.
+  With the assist enabled, fade boost continuously over 40–45 degrees to avoid a hard jump.
+  No ship target means no cap AND no compression. Apply only server-side to loaded
+  ship instances, outside protected body regions, with non-conflicting courses and
+  native 1x clocks. Preserve inherited planetary motion, position/date, direction,
+  native thrust/torque, and local player/equipment controls. Never restore old speed
+  automatically when clearing a course or regaining alignment.
+- User-authorized hard orbital-height boundary uses `deepSpaceShipHeightLimit`
+  (default 10,000,000 metres = +/-10,000 km; 0 disables) in universe root Y, not
+  local Minecraft Y. Loaded ship instances only, outside protected body regions
+  and at native 1x clocks, independently of courses/compression. Stop outward
+  vertical orbital momentum and clip both native and compressed travel; preserve
+  root X/Z momentum, clocks, thrust/torque and local player/equipment controls.
+  Existing out-of-band ships may return inward but must never snap back or move
+  farther outward. Widen the live band to include landable planets and conservative
+  sphere/cube protection clearances. Never relocate planets or alter reentry heights.
+  Synchronize the boundary setting and constrain client position predictions too.
+- User-authorized immediate engine-to-orbit handoff applies only to eligible
+  deep-space cruise ships, outside protected regions and without course conflicts.
+  It remains available for off-course correction. Transfer only the native physics
+  engine translation actually accepted, remove that same local delta once, and
+  preserve torque/application points, caps, fuel and freeze behavior. RCS, players,
+  near-body flight and compression-disabled/manual-clock operation remain native.
+- Landable planet/moon orbital pull is limited to 10,000 blocks/metres beyond the
+  native reentry shell, using the native sphere/cube surface-distance geometry.
+  Preserve gravity strength within range, native transition heights and celestial layout.
 - Artificial gravity is server-authoritative and synchronized in player entity data.
+- Optional Sable Ragdolls compatibility uses public APIs/reflection; do not bundle
+  upstream code/assets or require Prism JARs in CI. Keep surface planet/moon gravity
+  native to Sable/Cosmonautics. Only ragdoll bodies in `rocketnautics:deep_space`
+  replace the native local anti-gravity contribution with mass/substep-correct
+  compartment gravity, following the host ship's local down. Sample Deep Air only
+  on the server at the physical body, not the hidden/seated player. No oxygen grant,
+  duplicate gravity, added torque, damping or overrides of grabs/joints/equipment.
+  Ragdoll bodies are passengers, not ship-course voters or loaded spacecraft for
+  ship-only caps; retain known identity across unloading without ignoring unknown ships.
+  Yield camera/pose ownership while seated in a ragdoll, including fallback roll.
 - Do not query Deep Air's compartment cache from our client code.
 - Gravity generators initialize Deep Seas' incremental scanner on the server with
   a lower-priority driver lease than oxygen devices. Never grant oxygen/breathability.
 - Camera orientation is mouse-only (no added roll keys). Use a swimming pose and
   centered body rendering, with view-only quaternion synchronization.
-- Preserve Cosmonautics' native travel/input, jump/sneak and equipment controls.
-  Do not introduce custom acceleration, a speed cap, or camera-relative translation.
+- Preserve Cosmonautics' native player travel/input, jump/sneak and equipment controls.
+  Do not introduce custom player acceleration, a speed cap, or camera-relative translation.
 - Camera Sync and Player Tilt are compile-only public API dependencies. Do not copy
   Astronautics or Player Tilt implementations/assets or add competing camera rotations.
 - Keep client-only mixins/classes off the dedicated-server loading path.
 - Reference Create Propulsion 2.0 has pressure effects, extra drag, and speed caps
   disabled already. Do not introduce global thrust multipliers/config changes.
+- `disableCosmonauticsJetpack` is an opt-in, server-synchronized restart-required
+  toggle (default false). Scope exactly to `rocketnautics:jetpack`: remove production
+  recipes at server start/datapack sync, hide creative/optional JEI entries, and
+  disable equip/use, thrust, air and attribute bonuses. Keep existing stacks registered
+  and saved; never delete fuel/inventory data. Other mods' jetpacks, leg thrusters,
+  backtanks and ship engines remain native.
+- User-authorized ship-only engine impulse boost is scoped to server-side
+  `rocketnautics:deep_space` via `spaceShipThrustMultiplier` (default 1; opt-in boost).
+  Cover Cosmonautics and Create Propulsion without double scaling. Preserve RCS,
+  fuel/controls, application points, atmospheric flight and player equipment.
 - CosmoWarp's only additional location rule is DEPARTURE in `rocketnautics:deep_space`.
   Destinations are unrestricted, including Earth/surface locations. Never block
   registering/copying surface points or require landing on return.
@@ -29,6 +100,20 @@
   including datapack planets with loaded linked dimensions. Players select X/Z;
   charted Y comes only from server `chartArrivalHeight` (default 1000). Never
   accept client-supplied Y or silently reposition previously recorded points.
+- Personal helmet targets belong to the player, not the ship/table or another crew
+  member. Accept only server-validated planet IDs via explicit Track HUD/Clear actions
+  or Plot course (sets only the plotting player's personal target).
+  Extend the native Cosmonautics helmet HUD under its own helmet/HUD-toggle gates;
+  do not create a second telemetry panel or modify its camera/alignment controls.
+  Auto-enable native tracking for a selected target and helmet in deep space unless
+  explicitly disabled with the native HUD key. Persist that explicit client choice;
+  native surface shutdown must not count as an explicit disable. Re-enabling clears it.
+  Keep trip data to target/distance, effective cruise speed and estimated ETA.
+  Waypoints indicate live planet bearings only, never arbitrary block/landing coordinates.
+  Use the rendered view/projection matrix, including native camera effects, exactly once.
+  Distinguish the gold TARGET marker from the native velocity square and flag HUD-only
+  targets that do not match the ship's course.
+  Map hover tooltips render at the cursor; keep defaults compact and diagnostics on Shift.
 
 ## Branches and releases
 - Work on `dev` unless the user requests otherwise.

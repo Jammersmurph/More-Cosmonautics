@@ -1,6 +1,7 @@
 package io.github.jammersmurph.morecosmonautics.movement;
 
 import io.github.jammersmurph.morecosmonautics.compat.DeepAirGravity;
+import io.github.jammersmurph.morecosmonautics.compat.TravelTimeBridge;
 import io.github.jammersmurph.morecosmonautics.navigation.NavigationSettings;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -79,15 +80,18 @@ public final class SpaceMovement {
                     return 1;
                 }))
                 .then(Commands.literal("status").executes(context -> {
-                    Player player = context.getSource().getPlayerOrException();
+                    var player = context.getSource().getPlayerOrException();
                     String status = "Dimension: " + player.level().dimension().location()
                             + " | Deep Air: " + DeepAirGravity.availability()
                             + " | Artificial gravity: " + hasArtificialGravity(player)
                             + " | Floating: " + isFloating(player)
-                            + " | Effective gravity: " + player.getGravity()
-                            + " | Deep-space travel scale: "
-                            + NavigationSettings.DEEP_SPACE_TRAVEL_TIMESCALE.get() + "x";
+                            + " | Effective gravity: " + player.getGravity();
                     context.getSource().sendSuccess(() -> Component.literal(status), false);
+                    context.getSource().sendSuccess(() -> Component.literal(TravelTimeBridge.diagnose(player)), false);
+                    context.getSource().sendSuccess(() -> Component.literal(
+                            "Configured deep-space ship engine thrust: "
+                            + NavigationSettings.SPACE_SHIP_THRUST_MULTIPLIER.get()
+                            + "x (RCS, players and other dimensions: native; fuel unchanged)"), false);
                     return 1;
                 })));
     }
