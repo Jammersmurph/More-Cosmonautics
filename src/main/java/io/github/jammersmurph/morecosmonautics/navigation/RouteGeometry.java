@@ -8,6 +8,15 @@ public final class RouteGeometry {
 
     public record Guide(double x, double y, double z, boolean offChart) {}
 
+    /** Visual departure cue only; never fed back into ship course/alignment or navigation physics. */
+    public static Optional<Guide> forCourse(boolean deepSpace, boolean otherPlanet, double dx, double dy, double dz,
+            double metersPerBlock, double chartRadius) {
+        if (!Double.isFinite(metersPerBlock) || metersPerBlock <= 0
+                || !Double.isFinite(chartRadius) || chartRadius <= 0) return Optional.empty();
+        if (!deepSpace && otherPlanet) return Optional.of(new Guide(0, chartRadius * 0.94, 0, true));
+        return project(dx, dy, dz, metersPerBlock, chartRadius);
+    }
+
     public static Optional<Guide> project(double dx, double dy, double dz,
             double metersPerBlock, double chartRadius) {
         if (!Double.isFinite(metersPerBlock) || metersPerBlock <= 0

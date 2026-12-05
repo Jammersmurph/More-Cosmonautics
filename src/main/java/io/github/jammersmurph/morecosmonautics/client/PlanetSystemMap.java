@@ -3,6 +3,10 @@ package io.github.jammersmurph.morecosmonautics.client;
 import io.github.jammersmurph.morecosmonautics.navigation.PlanetOption;
 import io.github.jammersmurph.morecosmonautics.navigation.StarMapBody;
 import io.github.jammersmurph.morecosmonautics.navigation.StarMapProjection;
+import io.github.jammersmurph.morecosmonautics.navigation.ChartOrbitCamera;
+import io.github.jammersmurph.morecosmonautics.navigation.ChartClickGesture;
+import io.github.jammersmurph.morecosmonautics.navigation.ChartBodyPicking;
+import io.github.jammersmurph.morecosmonautics.navigation.ChartHierarchy;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -16,51 +20,79 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
-/** Angled schematic map; every marker and sampled orbital curve comes from the live universe. */
+/** Interactive 3D chart; native body models and true root-relative positions share one orbit camera. */
 public final class PlanetSystemMap extends AbstractWidget {
     private final StarMapData data = new StarMapData();
     private final Supplier<List<PlanetOption>> destinations;
     private final Supplier<ResourceLocation> selected;
     private final Consumer<ResourceLocation> select;
+    private final Consumer<ResourceLocation> plot;
+    private final ChartOrbitCamera camera = new ChartOrbitCamera();
+    private final ChartPlanetRenderer planets = new ChartPlanetRenderer();
+    private final ChartClickGesture clicks = new ChartClickGesture();
+    private String pressedBody;
+    private int pressedButton = -1;
+    private double scale, cx, cy;
+    private StarMapBody.Point origin;
     private StarMapData.Snapshot snapshot = new StarMapData.Snapshot("", List.of(), null, null);
     private final List<Marker> markers = new ArrayList<>();
     private String focus = "";
+    private boolean bodyFocus;
     private double zoom = 1;
     private double panX;
     private double panY;
     private ResourceLocation pendingReveal;
     private StarMapProjection.ScreenPoint shipMarker;
     private Component cursorTooltip;
+    private String inspectedBody = "";
+    private int inspectorWidth, inspectorHeight;
 
     public Component cursorTooltip() { return cursorTooltip; }
 
+    private boolean pendingShipFocus;
+
+    public void focusShip() {
+        if (snapshot.observer() == null) return;
+        snapshot.bodies().stream().min(Comparator.comparingDouble(body ->
+                body.position().distance(snapshot.observer()))).ifPresent(body -> {
+                    focus = body.parent().isEmpty() ? body.name() : body.parent();
+                    bodyFocus = false;
+                    resetView();
+                    pendingShipFocus = true;
+                });
+    }
+
     public PlanetSystemMap(int x, int y, int width, int height, Supplier<List<PlanetOption>> destinations,
-            Supplier<ResourceLocation> selected, Consumer<ResourceLocation> select) {
+            Supplier<ResourceLocation> selected, Consumer<ResourceLocation> select, Consumer<ResourceLocation> plot) {
         super(x, y, width, height, Component.translatable("gui.morecosmonautics.chart.map"));
         this.destinations = destinations;
         this.selected = selected;
         this.select = select;
+        this.plot = plot;
     }
 
     public void system() {
         focus = "";
+        bodyFocus = false;
         resetView();
     }
 
     public void focusSelection() {
         snapshot.bodies().stream().filter(body -> selected.get() != null && selected.get().equals(body.dimension()))
                 .findFirst().ifPresent(body -> {
-                    boolean hasChildren = snapshot.bodies().stream().anyMatch(child -> child.parent().equals(body.name()));
-                    focus = hasChildren ? body.name() : body.parent();
+                    boolean inspectSurface = focus.equals(body.name()) && !bodyFocus;
+                    focus = body.name();
+                    bodyFocus = inspectSurface;
                     resetView();
                 });
     }
 
     public void reveal(ResourceLocation dimension) {
         pendingReveal = dimension;
+        inspectedBody = "";
     }
 
-    private void resetView() { zoom = 1; panX = 0; panY = 0; }
+    private void resetView() { zoom = 1; panX = 0; panY = 0; pendingShipFocus = false; }
 
     private boolean selectable(StarMapBody body) {
         return body.dimension() != null && destinations.get().stream()
@@ -81,6 +113,7 @@ public final class PlanetSystemMap extends AbstractWidget {
             snapshot.bodies().stream().filter(body -> pendingReveal.equals(body.dimension())).findFirst().ifPresent(body -> {
                 if (!body.name().equals(focus) && !body.parent().equals(focus)) {
                     focus = body.parent();
+                    bodyFocus = false;
                     resetView();
                 }
             });
@@ -108,54 +141,82 @@ public final class PlanetSystemMap extends AbstractWidget {
                         getX() + width / 2, getY() + height / 2, 0xff9bb3c9);
                 return;
             }
+            var members = ChartHierarchy.members(snapshot.bodies(), focus);
             List<StarMapBody> shown = snapshot.bodies().stream()
-                    .filter(body -> body.name().equals(focus) || body.parent().equals(focus)).toList();
+                    .filter(body -> members.contains(body.name())).toList();
             double range = shown.stream().mapToDouble(body -> {
                 double distance = body.position().distance(center.position());
                 for (var point : body.orbit()) distance = Math.max(distance, point.distance(center.position()));
                 return distance;
             }).max().orElse(1);
-            double scale = Math.min(width * 0.44, height * 0.78) * zoom / Math.max(1, range);
-            double cx = getX() + width / 2.0 + panX;
-            double cy = getY() + height / 2.0 + panY;
+            range = Math.max(range, planets.radius(center.name()) * 3);
+            if (bodyFocus) range = Math.max(1, planets.radius(center.name()) * 3);
+            scale = Math.min(width * 0.40, height * 0.40) * zoom / Math.max(1, range);
+            cx = getX() + width / 2.0 + panX;
+            cy = getY() + height / 2.0 + panY;
+            origin = center.position();
+            if (pendingShipFocus && snapshot.observer() != null) {
+                var shipView = camera.rotate(snapshot.observer(), origin);
+                panX = -shipView.x() * scale;
+                panY = -shipView.y() * scale;
+                cx = getX() + width / 2.0 + panX;
+                cy = getY() + height / 2.0 + panY;
+                pendingShipFocus = false;
+            }
             ResourceLocation selection = selected.get();
             for (StarMapBody body : shown) {
                 boolean chosen = selection != null && selection.equals(body.dimension());
                 int color = chosen ? 0xff569faf : 0xff344766;
                 for (int i = 1; i < body.orbit().size(); i++) {
-                    line(graphics, StarMapProjection.project(body.orbit().get(i - 1), center.position(), scale, cx, cy),
-                            StarMapProjection.project(body.orbit().get(i), center.position(), scale, cx, cy), color);
+                    line(graphics, project(body.orbit().get(i - 1)), project(body.orbit().get(i)), color);
                 }
-                var projected = StarMapProjection.project(body.position(), center.position(), scale, cx, cy);
+                var projected = project(body.position());
                 if (Double.isFinite(projected.x()) && Double.isFinite(projected.y())) {
-                    markers.add(new Marker(body, projected, selectable(body)));
+                    double radius = Math.max(4, Math.min(Math.min(width, height) * 0.42,
+                            planets.radius(body.name()) * scale));
+                    markers.add(new Marker(body, projected, selectable(body), radius,
+                            camera.rotate(body.position(), origin).depth(), planets.appearance(body.name(), camera, partialTick)));
                 }
             }
             if (snapshot.observer() != null) {
-                var ship = StarMapProjection.project(snapshot.observer(), center.position(), scale, cx, cy);
+                var ship = project(snapshot.observer());
                 shipMarker = ship;
-                Marker target = markers.stream().filter(marker -> selection != null
-                        && selection.equals(marker.body.dimension())).findFirst().orElse(null);
+                ResourceLocation course = courseTarget();
+                StarMapBody target = snapshot.bodies().stream().filter(body -> course != null
+                        && course.equals(body.dimension())).findFirst().orElse(null);
                 if (target != null) {
+                    var targetPoint = project(target.position());
                     for (int i = 0; i < 24; i++) {
                         double a = i / 24.0, b = (i + 0.6) / 24.0;
-                        line(graphics, interpolate(ship, target.point, a), interpolate(ship, target.point, b), 0xff53bebf);
+                        line(graphics, interpolate(ship, targetPoint, a), interpolate(ship, targetPoint, b), 0xffffce68);
                     }
                 }
+                var personal = HelmetNavigationHud.target();
+                snapshot.bodies().stream().filter(body -> personal.filter(id -> id.equals(body.dimension())).isPresent()
+                        && !java.util.Objects.equals(course, body.dimension())).findFirst()
+                        .ifPresent(body -> line(graphics, ship, project(body.position()), 0xff53979f));
             }
-            // Draw farther screen positions first; hit testing still chooses the closest marker.
-            markers.sort(Comparator.comparingDouble(marker -> marker.point.y()));
+            // Painter order agrees with picking; native depth handles each model's own faces.
+            markers.sort(Comparator.comparingDouble(Marker::depth));
             var labels = new ArrayList<int[]>();
             for (Marker marker : markers) {
                 int x = (int) Math.round(marker.point.x());
                 int y = (int) Math.round(marker.point.y());
                 boolean chosen = selection != null && selection.equals(marker.body.dimension());
-                if (chosen) ring(graphics, x, y, 8, 0xff6ef2ec);
-                planet(graphics, marker.body, x, y, marker.body.star() ? 5 : chosen ? 4 : 3);
-                if (x < getX() - 8 || x > getRight() + 8 || y < getY() - 8 || y > getBottom() + 8) continue;
+                int radius = (int) Math.ceil(marker.radius);
+                if (x + radius < getX() || x - radius > getRight()
+                        || y + radius < getY() || y - radius > getBottom()) continue;
+                if (!planets.draw(graphics, marker.body.name(), x, y, marker.radius, camera, partialTick)) {
+                    ring(graphics, x, y, radius, 0xff637c90);
+                    graphics.drawCenteredString(font, "…", x, y - 4, 0xff8196a9);
+                }
+                if (chosen) ring(graphics, x, y, radius + 3, 0xff6ef2ec);
+                if (marker.body.dimension() != null && marker.body.dimension().equals(courseTarget())) {
+                    ring(graphics, x, y, radius + 6, 0xffffce68);
+                }
                 String label = font.plainSubstrByWidth(displayName(marker.body), Math.min(110, width - 12));
                 int labelWidth = font.width(label);
-                int lx = Math.max(getX() + 3, Math.min(getRight() - labelWidth - 3, x + 9));
+                int lx = Math.max(getX() + 3, Math.min(getRight() - labelWidth - 3, x + radius + 6));
                 int ly = y - 4;
                 for (int attempt = 0; attempt < 8; attempt++) {
                     final int row = ly;
@@ -173,23 +234,23 @@ public final class PlanetSystemMap extends AbstractWidget {
             // Position marker goes LAST: a planet at the same map coordinate must not hide it.
             if (shipMarker != null && shipMarker.x() >= getX() - 6 && shipMarker.x() <= getRight() + 6
                     && shipMarker.y() >= getY() - 6 && shipMarker.y() <= getBottom() + 6) {
-                var angle = StarMapProjection.motionAngle(snapshot.motion());
-                if (angle.isPresent()) {
+                var motion = snapshot.motion();
+                if (motion != null && motion.distance(new StarMapBody.Point(0, 0, 0)) > 1e-8) {
+                    var direction = camera.rotate(motion, new StarMapBody.Point(0, 0, 0));
                     shipArrow(graphics, (int) Math.round(shipMarker.x()), (int) Math.round(shipMarker.y()),
-                            angle.getAsDouble());
+                            Math.atan2(direction.y(), direction.x()) + Math.PI / 2);
                 } else {
                     graphics.fill((int) shipMarker.x() - 2, (int) shipMarker.y() - 2,
                             (int) shipMarker.x() + 3, (int) shipMarker.y() + 3, 0xffff4b53);
                 }
             }
+            renderInspector(graphics);
             Marker hover = hovered(mouseX, mouseY);
             boolean hoveringShip = shipMarker != null && isMouseOver(mouseX, mouseY)
+                    && !overInspector(mouseX, mouseY)
                     && StarMapProjection.hit(shipMarker, mouseX, mouseY, 7);
             cursorTooltip = hoveringShip ? MapShipTooltip.text(snapshot, selection, this::displayName, Screen.hasShiftDown())
-                    : hover == null ? null : Component.literal(displayName(hover.body))
-                    .append(Component.translatable(hover.selectable
-                            ? "gui.morecosmonautics.chart.map_select_hint"
-                            : "gui.morecosmonautics.chart.map_inspect_hint"));
+                    : hover == null ? null : MapPlanetTooltip.tooltip(planetInformation(hover.body), hover.selectable);
             graphics.drawString(font, font.plainSubstrByWidth(center.name(), width - 10),
                     getX() + 5, getY() + 5, 0xff8299b5, false);
             graphics.drawString(font, font.plainSubstrByWidth(
@@ -198,6 +259,52 @@ public final class PlanetSystemMap extends AbstractWidget {
         } finally {
             graphics.disableScissor();
         }
+    }
+
+    private List<Component> planetInformation(StarMapBody body) {
+        var appearance = markers.stream().filter(marker -> marker.body.name().equals(body.name()))
+                .map(Marker::appearance).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+        String shape = appearance == null ? "" : appearance.sphere() ? "sphere" : "cube";
+        PlanetOption option = destinations.get().stream().filter(candidate -> candidate.dimension().equals(body.dimension()))
+                .findFirst().orElse(null);
+        return MapPlanetTooltip.lines(body, data.information(body.name()).orElse(null), shape, option,
+                snapshot.bodies(), snapshot.observer(), this::displayName, Screen.hasShiftDown());
+    }
+
+    private void renderInspector(GuiGraphics graphics) {
+        inspectorWidth = inspectorHeight = 0;
+        if (width < 140 || height < 100) return;
+        var body = snapshot.bodies().stream().filter(candidate -> !inspectedBody.isEmpty()
+                ? candidate.name().equals(inspectedBody)
+                : selected.get() != null && selected.get().equals(candidate.dimension())).findFirst().orElse(null);
+        if (body == null) return;
+        var font = Minecraft.getInstance().font;
+        int panelWidth = Math.min(180, width - 16);
+        var rows = new ArrayList<net.minecraft.util.FormattedCharSequence>();
+        for (Component line : planetInformation(body)) rows.addAll(font.split(line, panelWidth - 12));
+        int visible = Math.min(rows.size(), Math.max(1, (height - 48) / 10));
+        inspectorWidth = panelWidth;
+        inspectorHeight = visible * 10 + 12;
+        int left = getX() + 8, top = getY() + 20;
+        graphics.fill(left, top, left + panelWidth, top + inspectorHeight, 0xe80b1723);
+        graphics.fill(left, top, left + panelWidth, top + 1, 0xff52798d);
+        for (int index = 0; index < visible; index++)
+            graphics.drawString(font, rows.get(index), left + 6, top + 6 + index * 10, 0xffd2e1eb, false);
+    }
+
+    private boolean overInspector(double x, double y) {
+        return inspectorWidth > 0 && x >= getX() + 8 && x < getX() + 8 + inspectorWidth
+                && y >= getY() + 20 && y < getY() + 20 + inspectorHeight;
+    }
+
+    private StarMapProjection.ScreenPoint project(StarMapBody.Point point) {
+        var view = camera.rotate(point, origin);
+        return new StarMapProjection.ScreenPoint(cx + view.x() * scale, cy + view.y() * scale);
+    }
+
+    public ResourceLocation courseTarget() {
+        return snapshot.flight() == null ? null : snapshot.flight().cruise()
+                .map(readout -> ResourceLocation.tryParse(readout.target())).orElse(null);
     }
 
     /** Ship position and the departure-relative cruise direction used by the boost. */
@@ -227,44 +334,66 @@ public final class PlanetSystemMap extends AbstractWidget {
     }
 
     private Marker hovered(double x, double y) {
-        if (!isMouseOver(x, y)) return null;
-        return markers.stream().filter(marker -> StarMapProjection.hit(marker.point, x, y, 9))
-                .min(Comparator.comparingDouble(marker -> Math.hypot(marker.point.x() - x, marker.point.y() - y))).orElse(null);
+        if (!isMouseOver(x, y) || overInspector(x, y)) return null;
+        return markers.stream().filter(marker -> marker.appearance == null
+                        ? StarMapProjection.hit(marker.point, x, y, marker.radius)
+                        : ChartBodyPicking.hit(x - marker.point.x(), y - marker.point.y(), marker.radius,
+                                marker.appearance.sphere(), marker.appearance.rotation()))
+                .max(Comparator.comparingDouble(Marker::depth)).orElse(null);
     }
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
-        if (button == 1 && isMouseOver(x, y)) {
-            Marker marker = hovered(x, y);
-            if (marker != null) { focus = marker.body.name(); resetView(); }
-            return true;
+        if (!isMouseOver(x, y) || button < 0 || button > 1) return false;
+        clicks.press(x, y);
+        gestureDragged = false;
+        pressedButton = button;
+        Marker marker = hovered(x, y);
+        pressedBody = marker == null ? null : marker.body.name();
+        return true;
+    }
+
+    @Override
+    public boolean mouseReleased(double x, double y, int button) {
+        if (button != pressedButton) return false;
+        Marker marker = hovered(x, y);
+        String released = marker == null ? null : marker.body.name();
+        boolean doubleClick = clicks.release(button == 0 && java.util.Objects.equals(pressedBody, released)
+                ? released : null, x, y, net.minecraft.Util.getMillis());
+        if (button == 0 && marker != null && marker.selectable && !gestureDragged) {
+            select.accept(marker.body.dimension());
+            if (doubleClick) plot.accept(marker.body.dimension());
         }
-        return super.mouseClicked(x, y, button);
+        if (button == 0 && marker != null && !gestureDragged) inspectedBody = marker.body.name();
+        pressedButton = -1;
+        gestureDragged = false;
+        return true;
     }
 
-    @Override
-    public void onClick(double mouseX, double mouseY, int button) {
-        Marker marker = hovered(mouseX, mouseY);
-        if (marker != null && marker.selectable) select.accept(marker.body.dimension());
-    }
+    private boolean gestureDragged;
 
     @Override
-    protected void onDrag(double x, double y, double dx, double dy) {
-        // Cursor-anchored zoom can legitimately place the centre well off-screen.
-        // Do not snap it back to the old pan bounds on the next drag.
-        if (Double.isFinite(panX + dx)) panX += dx;
-        if (Double.isFinite(panY + dy)) panY += dy;
+    public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        if (button != pressedButton) return false;
+        clicks.move(x, y);
+        gestureDragged = true;
+        if (button == 1) camera.orbit(dx, dy);
+        else {
+            if (Double.isFinite(panX + dx)) panX += dx;
+            if (Double.isFinite(panY + dy)) panY += dy;
+        }
+        return true;
     }
 
     @Override
     public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
         if (!isMouseOver(x, y)) return false;
-        double nextZoom = StarMapProjection.clampZoom(zoom * Math.pow(1.18, vertical));
+        if (!Double.isFinite(vertical)) return true;
+        double nextZoom = ChartOrbitCamera.clampZoom(zoom * Math.pow(1.18, Math.max(-10, Math.min(10, vertical))));
         double baseX = getX() + width / 2.0, baseY = getY() + height / 2.0;
-        var center = StarMapProjection.zoomAt(new StarMapProjection.ScreenPoint(baseX + panX, baseY + panY),
-                x, y, zoom, nextZoom);
-        panX = center.x() - baseX;
-        panY = center.y() - baseY;
+        double ratio = nextZoom / zoom;
+        panX = x + (baseX + panX - x) * ratio - baseX;
+        panY = y + (baseY + panY - y) * ratio - baseY;
         zoom = nextZoom;
         return true;
     }
@@ -299,24 +428,6 @@ public final class PlanetSystemMap extends AbstractWidget {
         }
     }
 
-    private static void planet(GuiGraphics graphics, StarMapBody body, int cx, int cy, int radius) {
-        if (body.star()) {
-            for (int glow = 15; glow >= 7; glow -= 2) ring(graphics, cx, cy, glow, 0x307d7940);
-        }
-        int hash = body.name().hashCode();
-        int r = body.star() ? 255 : 70 + Math.floorMod(hash, 110);
-        int g = body.star() ? 248 : 85 + Math.floorMod(hash >> 8, 110);
-        int b = body.star() ? 185 : 105 + Math.floorMod(hash >> 16, 100);
-        for (int x = -radius; x <= radius; x++) {
-            for (int y = -radius; y <= radius; y++) {
-                if (x * x + y * y > radius * radius) continue;
-                double shade = body.star() ? 1 : 0.60 + 0.30 * (radius - x) / (2.0 * radius)
-                        + Math.floorMod(hash + x * 17 + y * 31, 5) * 0.025;
-                int color = 0xff000000 | (int) (r * shade) << 16 | (int) (g * shade) << 8 | (int) (b * shade);
-                graphics.fill(cx + x, cy + y, cx + x + 1, cy + y + 1, color);
-            }
-        }
-    }
-
-    private record Marker(StarMapBody body, StarMapProjection.ScreenPoint point, boolean selectable) {}
+    private record Marker(StarMapBody body, StarMapProjection.ScreenPoint point, boolean selectable,
+                          double radius, double depth, ChartPlanetRenderer.Appearance appearance) {}
 }

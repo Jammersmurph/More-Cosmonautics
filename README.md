@@ -129,9 +129,10 @@ Compression also respects the **ship's plotted course**:
   closing speed informs ETA, not a separate boost veto. Sideways/backwards
   cruise directions stay at `1x`; pointing the ship/camera is not enough.
 - Better travel alignment earns more compression, smoothly:
-  `1 + (configured factor - 1) × cos(course error)^4`.
-  With a `1000x` maximum, perfect alignment gives `1000x`, 30° error about `563x`,
-  45° about `251x`, and 60° about `63x`. Sideways/backwards travel gets no boost.
+  `1 + (configured factor - 1) × cos(course error)^4 × course-cone weight`.
+  Perfect alignment gets the full factor. The cone weight fades smoothly from
+  full at **10°** to zero at **15°**, independently of whether physical braking is
+  enabled. At **15° or more, travel is native 1x**—44° drift is not rewarded.
   This scales only the added cruise displacement, not thrust, physical momentum or
   steering. Protected-body clipping can reduce the active factor further.
 - Added travel also fades smoothly over the final **100 km outside the target's
@@ -216,10 +217,10 @@ of direction changes, freeze behavior and shared instances remains required.
 ### Off-course ship braking assist
 
 `offCourseShipSpeedLimit = 100.0` caps **physical departure-relative cruise speed**
-to 100 m/s when its departure-relative cruise is more than 45° off its plotted target in 3D.
+to 100 m/s when its departure-relative cruise is more than 15° off its plotted target in 3D.
 Compression stays at 1x in that off-course region, so a huge wrong-way drift can be
 braked and redirected. Set the limit to `0` to disable this assist.
-With this assist enabled, the boost fades smoothly over 40–45° before reaching
+The boost fades smoothly over 10–15° before reaching
 1x, rather than abruptly switching from a large factor at the cone boundary.
 
 **No ship target = no speed limit and no compression.** This is an explicit active
@@ -293,24 +294,73 @@ Warp energy, timing, physics, destinations, and the deep-space-only departure ru
 are unchanged. No shaders or textures are copied from other mods. In-game rendering
 compatibility (including shader packs/Fabulous graphics) still needs testing.
 
+### Planetary transition seat recovery (local experimental)
+
+Surface/deep-space transfers capture existing riding relationships before native
+dismount/teleport. Vehicles stored in a ship's remote plot are included only when
+their host matches the exact transferring ship. Destination recovery checks the
+original entity UUID/type, restores existing riding chains, and retries for at most
+100 ticks. A short, finite passenger-packet resync covers entity-spawn ordering.
+Intentional dismount, crouch, disconnect/death, another teleport/vehicle, timeout,
+or moving away cancels recovery. No new seats or saved coordinates are fabricated.
+This does not alter transition heights, planet layout, ship physics or thrust.
+
+Native save/reconstruction phases exceeding 100 ms are logged separately.
+The current patch **does not claim to eliminate the loading freeze**: lighting and
+per-block collision reconstruction remain server-thread work pending measurements.
+Actual seating and latency behavior still require repeated singleplayer flight tests.
+
+**Far-coordinate physics limitation:** in local testing around Earth X = -19.1
+million, the native Rapier backend rounded distinct sub-block positions to the
+same coordinate, alongside small-body spin/terrain clipping. Moving to smaller
+coordinates resolved the reported instability in the user's test. This release
+does not add floating-origin/high-precision physics or relocate ships/worlds.
+
 ### Hologram planetary navigation chart
 
-The chart opens an angled, starfield-backed **solar-system map** with live body
-markers, labels, and sampled native orbital curves. Click a landable planet to
-select it; drag to pan and scroll to zoom **around the mouse cursor**. **Focus** inspects the selected planet
-and its moons, **System** returns to the main stellar view, and right-clicking
-a body inspects its local system. The searchable selector remains available for
-tiny/overlapping moons or when the optional map integration is unavailable.
-Stars/decorative bodies can be inspected but are not selectable warp destinations.
-Planet icons are schematic, not changes to actual celestial radii or distances.
+The chart opens a large **3D solar-system map** with a searchable destination
+sidebar and live native orbital curves. Left-drag pans, right-drag rotates the
+orbit camera, and scrolling zooms around the cursor. **Focus** fits the selected
+planet and its moons; press it again for a close body view. System overviews include
+moons and nested moons too. **Ship** recenters on your spacecraft, and **System** restores
+the overview. Selection alone never changes navigation. **Double-click a landable
+planet to plot the ship's course**, select your personal helmet target, and
+re-enable native helmet tracking. The ordinary Plot/Clear buttons remain available.
+
+Bodies use Cosmonautics' **public native hologram renderer**: its own textures,
+rotation, and synchronized cube/sphere setting, not generic globes or copied
+Astronautics assets. This uses the native hologram appearance, not every sky-only
+atmospheric/post-processing effect. Pending/unavailable native textures show an
+outline/loading marker rather than an invented surface. Minimum marker sizes keep
+distant planets pickable; display sizing never changes actual celestial geometry.
+Picking and orbits use the same full 3D camera, including vertical separation.
+Stars/decorative bodies are not selectable course/warp destinations.
+
+The **Navigate** tab keeps course actions and trip information prominent.
+The separate **Warp points** tab retains coordinate recording and inventory slots,
+without accepting client Y or altering previously recorded coordinates.
+Inventory and recording-media slots have visible recessed frames even when empty.
+
+Hover a body for live native radius, parent, orbital distance/period, cube/sphere
+shape, ship range (when available), and server-validated transition height.
+Single-click keeps its information in a compact chart inspector without plotting.
+Shift adds technical dimension IDs and root coordinates. Unknown/non-periodic data
+is omitted rather than guessed; no atmosphere/breathability or gravity is inferred.
+
+On a planetary surface, a plotted course to another planet gives an **upward
+departure arrow** on the physical hologram, labeled “Ascend to deep space”.
+After entering deep space it uses the actual target bearing again. This is only
+the addon pointer: native hologram bodies, saved ship courses, distance telemetry,
+alignment/compression physics and planetary transition boundaries are unchanged.
 
 The map uses Cosmonautics' existing server-synchronized universe, including
 datapack worlds, rather than a fixed list or copied artwork. In deep space, a small
 **red arrow** marks the native orbital position and points along the ship/instance's
 **departure-relative cruise velocity used by compression**, not camera/look direction.
 A red dot is used when projected motion is zero/unavailable. The marker is drawn
-above planets so it stays visible when they overlap. A dashed preview points toward
-the selected target; this preview is still only a bearing, not an intercept solution.
+above planets so it stays visible when they overlap. A dashed gold line shows the
+actual ship course; a muted cyan line distinguishes a different personal HUD target.
+Browsing destinations does not move either line. These are bearings, not intercept solutions.
 Map drag/release gestures are captured separately from inventory slot dragging.
 Map marker tooltips follow the cursor using normal inventory-style positioning.
 Default trip readouts are compact; hold **Shift** for frame/closing-speed diagnostics.
@@ -419,8 +469,11 @@ intercept/braking plan and is unavailable when range is not decreasing.
 Tracking automatically enables that native HUD when a target and helmet are present
 in deep space, including after leaving a surface dimension. An explicit native HUD
 toggle off (default **Y**) is remembered across worlds/restarts as
-`helmetHudExplicitlyDisabled` in the client config and is never overridden by tracking.
-Toggle on again to clear that preference. Automatic surface shutdown is not a user disable.
+`helmetHudExplicitlyDisabled` in the client config. Ordinary tracking, login, and
+dimension synchronization respect it. A **successful explicit Plot** (including a
+chart double-click) clears that preference for the plotting player only; the next
+native helmet tick enables the HUD in deep space. You may toggle off again afterward.
+Automatic surface shutdown is not a user disable.
 
 A gold hollow diamond labeled **TARGET** marks the selected planet's live bearing; an edge chevron
 points toward it when off-screen or behind the camera. This is a **planet bearing

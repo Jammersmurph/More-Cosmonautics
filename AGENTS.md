@@ -34,8 +34,9 @@
   engines, brake physical momentum, alter clocks or resume the completed course later.
 - User-authorized ship-only off-course braking assist caps physical departure-relative
   cruise at `offCourseShipSpeedLimit` (default 100 m/s; 0 disables) when 3D course
-  error exceeds 45 degrees. Hold compression at 1x while off course under this rule.
-  With the assist enabled, fade boost continuously over 40–45 degrees to avoid a hard jump.
+  error exceeds 15 degrees. Hold compression at 1x while off course under this rule.
+  Fade boost continuously over 10–15 degrees, even when the physical braking assist
+  is disabled; course error at/above 15 degrees must never earn added travel.
   No ship target means no cap AND no compression. Apply only server-side to loaded
   ship instances, outside protected body regions, with non-conflicting courses and
   native 1x clocks. Preserve inherited planetary motion, position/date, direction,
@@ -81,6 +82,12 @@
 - Camera Sync and Player Tilt are compile-only public API dependencies. Do not copy
   Astronautics or Player Tilt implementations/assets or add competing camera rotations.
 - Keep client-only mixins/classes off the dedicated-server loading path.
+- Planetary transition seat recovery is scoped to native surface/deep-space
+  handoffs. Preserve original vehicle UUID/type and exact ship ownership; never
+  invent seats or collect another ship's passengers. Use bounded recovery and
+  packet resync; cancel on deliberate dismount, changed vehicle/dimension, death,
+  disconnect or timeout. Do not change transition heights or move world/physics
+  work onto background threads. Measure loading stalls before changing reconstruction.
 - Reference Create Propulsion 2.0 has pressure effects, extra drag, and speed caps
   disabled already. Do not introduce global thrust multipliers/config changes.
 - `disableCosmonauticsJetpack` is an opt-in, server-synchronized restart-required
@@ -108,6 +115,13 @@
   Auto-enable native tracking for a selected target and helmet in deep space unless
   explicitly disabled with the native HUD key. Persist that explicit client choice;
   native surface shutdown must not count as an explicit disable. Re-enabling clears it.
+  A successful explicit Plot (including chart double-click) also clears the plotting
+  player's explicit HUD disable; ordinary target/login/dimension sync must not.
+  The chart uses the public native Cosmonautics hologram renderer for real body
+  textures/rotation and cube/sphere shapes. Never copy upstream meshes/assets.
+  Surface courses to a different planet show a local-up departure cue on the
+  addon hologram pointer until deep space, then the live target bearing. This
+  visual cue never changes ship courses, physical steering/alignment or boundaries.
   Keep trip data to target/distance, effective cruise speed and estimated ETA.
   Waypoints indicate live planet bearings only, never arbitrary block/landing coordinates.
   Use the rendered view/projection matrix, including native camera effects, exactly once.

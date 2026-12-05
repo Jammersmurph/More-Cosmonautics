@@ -23,6 +23,14 @@ public final class HelmetNavigationHud {
 
     public static Optional<ResourceLocation> target() { return target; }
     public static void setTarget(Optional<ResourceLocation> selected) { target = selected; }
+    public static void setTarget(Optional<ResourceLocation> selected, boolean coursePlotted) {
+        target = selected;
+        if (coursePlotted && selected.isPresent() && ClientSettings.HELMET_HUD_EXPLICITLY_DISABLED.get()) {
+            // Only a successful explicit server-validated Plot, never ordinary login/dimension sync.
+            ClientSettings.HELMET_HUD_EXPLICITLY_DISABLED.set(false);
+            ClientSettings.HELMET_HUD_EXPLICITLY_DISABLED.save();
+        }
+    }
     public static void reset() {
         target = Optional.empty();
         resetView();

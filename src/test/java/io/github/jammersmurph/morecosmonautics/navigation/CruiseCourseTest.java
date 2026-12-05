@@ -54,7 +54,7 @@ class CruiseCourseTest {
         Vector earth = new Vector(169056441.5411811, -324876509.9286326, -463578470.89654875);
         Vector cruise = new Vector(7.1284462613548385, -99.63020620014899, -4.7965890394243615);
         assertEquals(52.705871413417015, CruiseCourse.alignmentDegrees(earth, cruise), 1e-8);
-        assertTrue(CruiseCourse.onCourse(earth, cruise));
+        assertFalse(CruiseCourse.onCourse(earth, cruise));
         assertTrue(io.github.jammersmurph.morecosmonautics.movement.OffCourseBrake.offCourse(
                 CruiseCourse.alignmentDegrees(earth, cruise)));
         Vector aligned = earth.multiply(500 / earth.length());

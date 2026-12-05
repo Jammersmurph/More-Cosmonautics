@@ -46,7 +46,7 @@ public final class NavigationSettings {
         OFF_COURSE_SPEED_LIMIT = builder.comment(
                 "Ship-only off-course braking assist in deep-space empty space; m/s of physical cruise.",
                 "Default 100; 0 disables. Requires an explicit ship course and loaded ships in the instance.",
-                "More than 45 degrees of full 3D course error clamps departure-relative cruise speed",
+                "More than 15 degrees of full 3D course error clamps departure-relative cruise speed",
                 "to this value and suspends distance compression until the ship is back on course.",
                 "No target means NO speed limit and NO compression. Clearing a course does not restore lost speed.",
                 "Preserves direction, native engine force and inherited planetary orbital motion.",
@@ -69,6 +69,7 @@ public final class NavigationSettings {
                 "Only travel outside protected body/gravity/reentry envelopes is mapped, regardless of gravity frame.",
                 "A ship's explicit plotted course gates compression to approaching travel; no course means native 1x.",
                 "Added cruise displacement scales by cos(angle)^4; precise target alignment earns the full factor.",
+                "Boost fades over 10-15 degrees and stops at 15 degrees, even with physical braking disabled.",
                 "Angle uses full 3D cruise alignment; the red chart arrow is only a flattened visualization.",
                 "Added travel fades smoothly over the final 100 km outside the target's protected envelope.",
                 "Ships sharing one native instance must agree on their course, otherwise travel stays at 1x.",

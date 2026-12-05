@@ -3,6 +3,7 @@ package io.github.jammersmurph.morecosmonautics.client;
 import io.github.jammersmurph.morecosmonautics.MoreCosmonautics;
 import io.github.jammersmurph.morecosmonautics.navigation.ChartRules;
 import io.github.jammersmurph.morecosmonautics.navigation.StarMapBody;
+import io.github.jammersmurph.morecosmonautics.navigation.ChartHierarchy;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -25,6 +26,10 @@ public final class StarMapData {
     private Object previousUniverse;
     private long updated;
     private Snapshot cached = new Snapshot("", List.of(), null, null);
+    private Map<String, BodyInfo> information = Map.of();
+
+    public record BodyInfo(double radius, double parentDistance, double periodSeconds) {}
+    public Optional<BodyInfo> information(String name) { return Optional.ofNullable(information.get(name)); }
 
     public record Flight(StarMapBody.Point velocity, Map<ResourceLocation, StarMapBody.Point> targetVelocities,
                          int timescale, Optional<CruiseBridge.Readout> cruise, String compressionStatus) {
@@ -48,6 +53,7 @@ public final class StarMapData {
             Object universe = api.universe.invoke(null);
             if (universe == null) {
                 previousUniverse = null;
+                information = Map.of();
                 return cached = new Snapshot("", List.of(), null, null);
             }
             long now = System.nanoTime();
@@ -81,7 +87,29 @@ public final class StarMapData {
                 frames.put(name, frame);
                 nativeBodies.put(name, planet);
             }
+            // Native orbital frames can sit between a moon and its parent body.
+            // Collapse only the display hierarchy, not native frames or coordinates.
+            for (int index = 0; index < bodies.size(); index++) {
+                StarMapBody body = bodies.get(index);
+                Object parent = api.parent.invoke(frames.get(body.name()));
+                String parentName = "";
+                for (int depth = 0; parent != null && depth < 64; depth++) {
+                    String name = (String) api.name.invoke(parent);
+                    if (frames.containsKey(name)) { parentName = name; break; }
+                    parent = api.parent.invoke(parent);
+                }
+                bodies.set(index, new StarMapBody(body.name(), parentName, body.dimension(), body.star(),
+                        body.position(), body.orbit()));
+            }
             bodies.sort(Comparator.comparing(StarMapBody::name));
+            var details = new HashMap<String, BodyInfo>();
+            for (StarMapBody body : bodies) {
+                double distance = bodies.stream().filter(parent -> parent.name().equals(body.parent()))
+                        .findFirst().map(parent -> body.position().distance(parent.position())).orElse(Double.NaN);
+                details.put(body.name(), new BodyInfo((double) api.radius.invoke(nativeBodies.get(body.name())),
+                        distance, period(frames.get(body.name()), frames)));
+            }
+            information = Map.copyOf(details);
             String focus = bodies.stream().anyMatch(body -> body.name().equals(requestedFocus))
                     ? requestedFocus : bodies.stream().filter(StarMapBody::star)
                             .max(Comparator.comparingLong(star -> bodies.stream()
@@ -89,9 +117,11 @@ public final class StarMapData {
                             .or(() -> bodies.stream().findFirst()).map(StarMapBody::name).orElse("");
             var result = new ArrayList<StarMapBody>(bodies.size());
             int orbitBudget = 32; // Large datapacks must not stall the UI with unbounded orbit sampling.
+            var members = ChartHierarchy.members(bodies, focus);
             for (StarMapBody body : bodies) {
-                List<StarMapBody.Point> orbit = body.parent().equals(focus) && orbitBudget-- > 0
-                        ? orbit(frames.get(body.name()), date, rootFrame, bodies) : List.of();
+                List<StarMapBody.Point> orbit = !body.name().equals(focus)
+                        && members.contains(body.name()) && orbitBudget-- > 0
+                        ? orbit(frames.get(body.name()), date, rootFrame) : List.of();
                 result.add(new StarMapBody(body.name(), body.parent(), body.dimension(), body.star(), body.position(), orbit));
             }
             previousUniverse = universe;
@@ -127,8 +157,7 @@ public final class StarMapData {
         }
     }
 
-    private static List<StarMapBody.Point> orbit(Object frame, Object date, Object root,
-            List<StarMapBody> bodies) throws ReflectiveOperationException {
+    private static List<StarMapBody.Point> orbit(Object frame, Object date, Object root) throws ReflectiveOperationException {
         var found = new ArrayList<Object>(1);
         api.ifOrbit.invoke(frame, (Consumer<Object>) found::add);
         if (found.isEmpty()) return List.of(); // Fixed bodies do not get fake orbit rings.
@@ -137,22 +166,37 @@ public final class StarMapData {
         if (!Double.isFinite(period) || period <= 0) return List.of();
         Object parent = api.parent.invoke(frame);
         if (parent == null) return List.of();
-        String parentName = (String) api.name.invoke(parent);
-        StarMapBody.Point parentPosition = bodies.stream().filter(body -> body.name().equals(parentName))
-                .map(StarMapBody::position).findFirst().orElse(new StarMapBody.Point(0, 0, 0));
         Object parentFrame = api.orekitFrame.invoke(parent);
         Object transform = api.transform.invoke(parentFrame, root, date);
         var points = new ArrayList<StarMapBody.Point>(97);
         for (int i = 0; i <= 96; i++) {
             Object sampleDate = api.shift.invoke(date, period * i / 96);
             Object local = api.orbitPosition.invoke(orbit, sampleDate, parentFrame);
-            StarMapBody.Point vector = point(api.vectorTransform.invoke(transform, local));
-            var point = new StarMapBody.Point(parentPosition.x() + vector.x(),
-                    parentPosition.y() + vector.y(), parentPosition.z() + vector.z());
+            // Include the native parent's translation even when it is an intermediate
+            // orbital frame rather than a rendered body. Freeze that parent at chart time.
+            StarMapBody.Point point = point(api.positionTransform.invoke(transform, local));
             if (!point.finite()) return List.of();
             points.add(point);
         }
         return points;
+    }
+
+    private static double period(Object frame, Map<String, Object> bodyFrames) {
+        try {
+            for (int depth = 0; frame != null && depth < 64; depth++) {
+                var found = new ArrayList<Object>(1);
+                api.ifOrbit.invoke(frame, (Consumer<Object>) found::add);
+                if (!found.isEmpty()) {
+                    double seconds = (double) api.period.invoke(found.getFirst());
+                    return Double.isFinite(seconds) && seconds > 0 ? seconds : Double.NaN;
+                }
+                frame = api.parent.invoke(frame);
+                if (frame != null && bodyFrames.containsKey((String) api.name.invoke(frame))) break;
+            }
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
+            // A custom non-periodic orbit must not disable the rest of the chart.
+        }
+        return Double.NaN;
     }
 
     private static StarMapBody.Point point(Object vector) throws ReflectiveOperationException {
@@ -185,18 +229,18 @@ public final class StarMapData {
                 extras, extras.getReturnType().getMethod("star"), dimension, dimension.getReturnType().getMethod("key"),
                 tree.getMethod("ifOrbit", Consumer.class), orekit, orbit.getMethod("getKeplerianPeriod"),
                 orbit.getMethod("getPosition", date, frameType), date.getMethod("shiftedBy", double.class),
-                transform, transform.getReturnType().getMethod("transformVector", vector),
+                transform, transform.getReturnType().getMethod("transformPosition", vector),
                 vector.getMethod("getX"), vector.getMethod("getY"), vector.getMethod("getZ"),
                 handler.getMethod("hasReceivedPosition"), received, received.getReturnType().getMethod("getOrbit"),
                 handler.getMethod("getRenderDate", float.class), planetPv,
                 orbit.getMethod("getPVCoordinates", date, frameType), velocity,
-                received.getReturnType().getMethod("getTimescale"));
+                received.getReturnType().getMethod("getTimescale"), planet.getMethod("radius"));
     }
 
     private record Api(Method universe, Method date, Method planets, Method byName, Method frame, Method name,
                        Method parent, Method position, Method extras, Method star, Method dimension, Method key,
                        Method ifOrbit, Method orekitFrame, Method period, Method orbitPosition, Method shift,
-                       Method transform, Method vectorTransform, Method x, Method y, Method z,
+                       Method transform, Method positionTransform, Method x, Method y, Method z,
                        Method hasPosition, Method received, Method receivedOrbit, Method renderDate,
-                        Method planetPv, Method orbitPv, Method velocity, Method timescale) {}
+                         Method planetPv, Method orbitPv, Method velocity, Method timescale, Method radius) {}
 }

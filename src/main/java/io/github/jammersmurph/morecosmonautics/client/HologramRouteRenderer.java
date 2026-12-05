@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.jammersmurph.morecosmonautics.MoreCosmonautics;
 import io.github.jammersmurph.morecosmonautics.navigation.ChartRoute;
 import io.github.jammersmurph.morecosmonautics.navigation.RouteGeometry;
+import io.github.jammersmurph.morecosmonautics.movement.SpaceRules;
 import java.lang.reflect.Method;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -39,11 +40,14 @@ public final class HologramRouteRenderer {
             double dx = (double) api.x.invoke(target) - (double) api.x.invoke(observer);
             double dy = (double) api.y.invoke(target) - (double) api.y.invoke(observer);
             double dz = (double) api.z.invoke(target) - (double) api.z.invoke(observer);
-            var guide = RouteGeometry.project(dx, dy, dz, metersPerBlock, rangeMeters / metersPerBlock);
+            boolean deepSpace = table.getLevel() == null
+                    || SpaceRules.isDeepSpace(table.getLevel().dimension().location().toString());
+            boolean departure = !deepSpace && !selected.get().equals(table.getLevel().dimension().location());
+            var guide = RouteGeometry.forCourse(deepSpace, departure, dx, dy, dz, metersPerBlock, rangeMeters / metersPerBlock);
             if (guide.isEmpty()) return;
             String name = (String) api.name.invoke(api.planetFrame.invoke(planet));
             double planetRadius = (double) api.radius.invoke(planet) / metersPerBlock;
-            draw(guide.get(), name, rangeMeters / metersPerBlock, planetRadius, poses, buffers);
+            draw(guide.get(), name, rangeMeters / metersPerBlock, planetRadius, departure, poses, buffers);
             drawReadout(HologramTelemetry.read(table, planet, date, frame, dx, dy, dz,
                             Minecraft.getInstance().getDebugOverlay().showDebugScreen()),
                     rangeMeters / metersPerBlock, poses, buffers);
@@ -54,7 +58,7 @@ public final class HologramRouteRenderer {
         }
     }
 
-    private static void draw(RouteGeometry.Guide guide, String name, double radius, double planetRadius,
+    private static void draw(RouteGeometry.Guide guide, String name, double radius, double planetRadius, boolean departure,
             PoseStack poses, MultiBufferSource buffers) {
         Vector3f end = new Vector3f((float) guide.x(), (float) guide.y(), (float) guide.z());
         Vector3f direction = new Vector3f(end).normalize();
@@ -89,7 +93,7 @@ public final class HologramRouteRenderer {
             poses.mulPose(minecraft.gameRenderer.getMainCamera().rotation());
             float size = (float) Math.min(0.018, radius * 0.008);
             poses.scale(size, -size, size);
-            Component label = Component.translatable(guide.offChart()
+            Component label = Component.translatable(departure ? "gui.morecosmonautics.chart.route_departure" : guide.offChart()
                     ? "gui.morecosmonautics.chart.route_edge" : "gui.morecosmonautics.chart.route_target", name);
             minecraft.font.drawInBatch(label, -minecraft.font.width(label) / 2f, 0,
                     0xff55eeff, false, poses.last().pose(), buffers,

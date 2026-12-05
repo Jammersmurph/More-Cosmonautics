@@ -13,10 +13,10 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class HelmetTargetPayloadTest {
     @Test
-    void clientRequestCarriesOnlyMenuAndPlanetWhilePrivateSyncCarriesOnlyPlanet() {
+    void onlyServerSyncCarriesTheSuccessfulPlotAcknowledgement() {
         assertEquals(List.of("containerId", "planet"),
                 java.util.Arrays.stream(HelmetTargetPayload.class.getRecordComponents()).map(c -> c.getName()).toList());
-        assertEquals(List.of("planet"),
+        assertEquals(List.of("planet", "coursePlotted"),
                 java.util.Arrays.stream(HelmetTargetSyncPayload.class.getRecordComponents()).map(c -> c.getName()).toList());
         for (var target : List.of(Optional.of(ResourceLocation.parse("minecraft:overworld")),
                 Optional.<ResourceLocation>empty())) {
@@ -26,6 +26,12 @@ class HelmetTargetPayloadTest {
                 HelmetTargetPayload.CODEC.encode(buffer, request);
                 assertEquals(request, HelmetTargetPayload.CODEC.decode(buffer));
                 assertEquals(0, buffer.readableBytes());
+                buffer.clear();
+                var plotted = new HelmetTargetSyncPayload(target, true);
+                HelmetTargetSyncPayload.CODEC.encode(buffer, plotted);
+                assertEquals(plotted, HelmetTargetSyncPayload.CODEC.decode(buffer));
+                assertEquals(0, buffer.readableBytes());
+                assertFalse(new HelmetTargetSyncPayload(target).coursePlotted());
                 buffer.clear();
                 var sync = new HelmetTargetSyncPayload(target);
                 HelmetTargetSyncPayload.CODEC.encode(buffer, sync);

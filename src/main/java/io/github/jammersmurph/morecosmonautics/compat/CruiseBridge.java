@@ -452,7 +452,8 @@ public final class CruiseBridge {
                 + (state.anchor.isEmpty() ? "unresolved" : state.anchor)
                 + " | Ship course: " + (state.courseConflict ? "conflict/unknown occupants (native scale)"
                         : state.courseTarget.isEmpty() ? "none (native scale)" : state.courseTarget)
-                + " | Off-course ship brake: " + state.offCourseSpeedLimit + " m/s beyond 45 degrees (no target: unlimited)"
+                + " | Off-course ship brake: " + state.offCourseSpeedLimit + " m/s beyond "
+                + OffCourseBrake.MAX_ERROR_DEGREES + " degrees (no target: unlimited)"
                 + height;
     }
 
@@ -535,7 +536,8 @@ public final class CruiseBridge {
         Vector chartBearing = courseVector(position, date, toTarget), chartCruise = courseVector(position, date, cruise);
         double alignment = CruiseCourse.alignmentWeight(chartBearing, chartCruise);
         double courseError = CruiseCourse.alignmentDegrees(chartBearing, chartCruise);
-        double brakeTransition = state.offCourseSpeedLimit > 0 ? OffCourseBrake.boostWeight(courseError) : 1;
+        // The precision cone gates boost even when the optional physical braking cap is disabled.
+        double brakeTransition = OffCourseBrake.boostWeight(courseError);
         double approach = CruiseMetric.approachWeight(protectedGap(target, date, frame, start));
         Vector extra = CruiseMetric.extra(velocity, background, seconds, state.factor).multiply(alignment * approach * brakeTransition);
         boolean heightClipped = false;

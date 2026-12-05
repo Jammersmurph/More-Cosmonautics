@@ -9,7 +9,7 @@ public final class ChartNetworking {
     private ChartNetworking() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("1");
+        var registrar = event.registrar("2");
         registrar.playToServer(HelmetTargetPayload.TYPE, HelmetTargetPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> {
                     if (context.player() instanceof ServerPlayer player
@@ -17,7 +17,8 @@ public final class ChartNetworking {
                             && menu.containerId == payload.containerId()) menu.trackHelmet(player, payload.planet());
                 }));
         registrar.playToClient(HelmetTargetSyncPayload.TYPE, HelmetTargetSyncPayload.CODEC,
-                (payload, context) -> context.enqueueWork(() -> HelmetNavigationHud.setTarget(payload.planet())));
+                (payload, context) -> context.enqueueWork(() ->
+                        HelmetNavigationHud.setTarget(payload.planet(), payload.coursePlotted())));
         registrar.playToServer(ChartDestinationPayload.TYPE, ChartDestinationPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> {
                     if (context.player() instanceof ServerPlayer player

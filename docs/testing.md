@@ -146,12 +146,20 @@ prove rendered camera, hitbox or third-party network integration correctness.
 
 ## Hologram destination bearing
 
-- Open the chart: verify the angled solar-system map shows the native star,
-  real orbit curves, planets, and datapack worlds, with a compact controls/media/
-  inventory panel. The normal 240-pixel-high GUI should fit without losing hotbar slots.
+- Open the chart: verify the 3D solar-system GUI shows the native star,
+  real orbit curves, planets, and datapack worlds, with a searchable navigation
+  sidebar. Inventory/media controls belong to the separate Warp points tab.
+  At normal minimum GUI height, that tab must still expose all inventory slots.
 - Click a destination marker; its name and cyan highlight should agree with the
   selector. Search/cycle to a moon and verify its parent system is revealed.
-  Focus/right-click should inspect a local system; System resets the view.
+  Focus should inspect the selected native body; System resets the view.
+  Left-drag pans; right-drag rotates the camera through the full 3D system.
+  Overview includes moons/submoons, even with intervening native orbital frames.
+  Focus first fits a planet's whole moon system; a second press inspects the body.
+  Ship recenters on the observer. Check cube and sphere settings with native
+  textures and live rotation. Loading outlines must resolve without request floods.
+  Test close body focus and wide system views, resizing, and GUI scales.
+  The native hologram appearance is not the full sky atmosphere renderer.
   Start a left drag on empty map space and verify panning actually moves the view.
   Continue dragging/release outside the viewport: the gesture should remain map-only
   and must not drop or quick-craft inventory items. Drags starting on inventory
@@ -163,6 +171,21 @@ prove rendered camera, hitbox or third-party network integration correctness.
 - Stars and decorative bodies must not become landable destinations. Verify
   selecting a marker alone does not warp, edit media, or change the physical
   hologram's course; Plot course applies it using the existing server checks.
+  Double-clicking the same planet must Plot once, not focus it or warp. A drag
+  ending on a body, click outside the map, different-body click, or carried stack
+  must never Plot. Test cube corners and overlapping sphere silhouettes.
+  The physical table hologram must remain unchanged.
+  Exception: a course to another planet on a surface uses the addon upward departure
+  arrow, switching to the true target bearing in deep space. Native hologram models
+  remain untouched. Same-dimension targets must not get a false departure arrow.
+- Empty/occupied inventory slots and the recording-medium slot must have individually
+  visible borders without hover. Verify GUI scale, item rendering, hover highlights,
+  normal/Shift transfers and carried-stack map protection are unchanged.
+- Hover/click planets and moons: show live native radius, parent, orbital range/period,
+  cube/sphere shape, transition height where available and live ship range in space.
+  Single-click persists an inspector; it does not Plot. Shift reveals IDs/root XYZ.
+  Inspector clicks must never click through to a planet hidden beneath it.
+  No ship on a surface means no invented ship range; unknown period data stays omitted.
 - Check the red deep-space position/motion arrow and dashed course preview. Orbit curves
   and markers should share the same frame/date and remain aligned as time advances.
   Surface dimensions must not show a fabricated spacecraft position.
@@ -356,14 +379,15 @@ prove rendered camera, hitbox or third-party network integration correctness.
   another planet without Plot must have no effect. Clear immediately restores
   native 1x travel; an uncharted ship must never receive compressed displacement.
 - At a fixed physical cruise speed far from protected bodies, compare course errors
-  of 0°, 15°, 30°, 45°, 60° and 90°. Active factor must decrease smoothly as
-  `1 + (maximum - 1) * cos(error)^4`; full factor requires precise travel alignment.
+   of 0°, 10°, 12.5°, 15°, 30°, 44° and 90°. Added travel follows
+   `(maximum - 1) * cos(error)^4 * coneWeight`, with cone weight fading from
+   1 at 10° to 0 at 15°. At/above 15° it must remain exactly native 1x.
   Check both sides of the 3D course and vertical motion. Map flattening must not
   affect the limiter or boost. Readouts, map velocities,
   added server travel and client extrapolation must use the same scaled factor.
   Target closing speed must still inform ETA, but a negative closing speed must
-  not veto a boost when the cruise arrow is aligned. No physical velocity,
-  steering or engine force may be changed.
+   not veto a boost when the cruise arrow is aligned. With the optional physical
+   braking cap disabled, no physical velocity, steering or engine force may change.
 - At 100 km, 50 km, 10 km and zero gap outside the target's protected envelope,
   verify smoothstep approach weights of 1, 0.5, 0.028 and 0. At zero gap the
   factor must be exactly 1x. Repeat with cube faces, edges and corners. Preserve
@@ -385,6 +409,31 @@ prove rendered camera, hitbox or third-party network integration correctness.
   cover public signatures, not mixin application or live client/server behavior.
   Record startup and gameplay results separately; inspect logs for cruise fallback
   warnings. Native/older packets with no trailer must not enable mapping.
+
+## Native planetary transition regression
+
+- Far-coordinate investigation: a native backend probe around X = -19.1 million
+  reproduced loss of sub-block position precision. The user confirmed the reported
+  small-sublevel instability disappeared at smaller coordinates. Treat that as a
+  native precision limitation, not a fixed addon regression; do not relocate saves.
+
+- Use a disposable/user-selected singleplayer world. Take off and reenter in the
+  pilot seat repeatedly on Earth and Moon, then repeat with rotated ships and
+  two connected ships. Repeat with each seat/controller type actually used.
+- Confirm the same original vehicle UUID/type migrates with its exact host ship,
+  the player remains seated after arrival, and client/server agree on passengers.
+  A seat's remote plot coordinates must not exclude it from native entity transfer.
+  Other ships' seats/nearby players must never be collected as substitutes.
+- Repeat with a passenger riding another vehicle on the ship. Test voluntary
+  dismount/crouch immediately after arrival: recovery must not force reboarding.
+  Changing vehicle, dying, disconnecting, teleporting elsewhere or walking away
+  must cancel pending recovery. Missing seats time out rather than being recreated.
+- Watch for bounded passenger synchronization, no sustained packet spam, and no
+  duplicate seats/entities/inventories. Check dedicated-server class loading
+  separately; do not join the dev server for local testing.
+- Measure transfer serialization/reconstruction timing warnings for different ship
+  sizes. Current code preserves synchronous lighting/collision initialization;
+  reduced freeze duration is NOT established by unit tests.
 
 ## Jetpack disable toggle
 
@@ -454,8 +503,12 @@ prove rendered camera, hitbox or third-party network integration correctness.
 - With no explicit HUD disable, select/Plot a target, enter deep space and wear the
   helmet: tracking must enable the native HUD automatically. Repeat surface return,
   reconnect and helmet removal/re-equip. No helmet/target must not invent a marker.
-- Toggle the native HUD off with Y, re-Plot/change targets, change dimensions and
-  restart: remain disabled. Toggle on again: clear the saved preference and allow
+- Toggle the native HUD off with Y, change HUD-only targets, change dimensions and
+  restart: remain disabled. Successfully Plot/double-click a course: re-enable
+  tracking for the plotting player only (even for the same target).
+  Rejected/invalid Plot requests must not change the HUD preference. Toggle off again
+  after plotting: remain disabled until another explicit Plot or manual toggle on.
+  Toggle on again: clear the saved preference and allow
   future auto-enable. An attempted toggle outside deep space must not change the preference.
 
 - Select a catalog planet and press Track HUD. Confirm that it changes only the
@@ -520,16 +573,19 @@ prove rendered camera, hitbox or third-party network integration correctness.
 ## Off-course braking assist
 
 - Plot a ship course and get outside protected body regions. With the default
-  `offCourseShipSpeedLimit = 100`, exceed 45° of 3D course error: physical
+  `offCourseShipSpeedLimit = 100`, exceed 15° of 3D course error: physical
   departure-relative cruise should be reduced to 100 m/s, with compression at 1x.
   The remaining vector must keep its direction; position, clock and inherited
   planetary orbital motion must not jump. This is deliberate braking, not drag.
-- Use engine impulses to turn back within 45°: the cap releases, without restoring
+- Use engine impulses to turn back within 15°: the cap releases, without restoring
   old speed. Alignment-graded compression resumes when its other conditions allow.
-  Compare 44°, 45°, 46°, sideways and reverse cases.
-- With braking enabled, compare 40°, 42.5° and 45°: the added boost is additionally
+  Compare 14°, 15°, 16°, the reported 44° drift, sideways and reverse cases.
+- With braking both enabled and disabled, compare 10°, 12.5° and 15°: added boost is additionally
   weighted by 1, 0.5 and 0, smoothly. Watch repeated crossings for a large boost
-  toggle. The explicit physical 100 m/s clamp beyond 45° remains active braking.
+  toggle. The explicit physical 100 m/s clamp beyond 15° remains active braking.
+  Reproduce the reported 15.3 km/s cruise at roughly 44°: no extra travel, preserve
+  inherited planetary velocity, cap only the cruise component, then confirm normal
+  corrective engine input can move CRUISE toward TARGET without increased thrust.
 - Clear the ship course while off course: no further speed clamp, no compression.
   Confirm old 36 km/s drift is not resurrected. Your personal helmet target must
   neither enable this ship cap nor count as a compression course.

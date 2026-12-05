@@ -14,8 +14,12 @@ public final class HelmetTargetEvents {
     private HelmetTargetEvents() {}
 
     public static void sync(ServerPlayer player) {
+        sync(player, false);
+    }
+
+    public static void sync(ServerPlayer player, boolean coursePlotted) {
         PacketDistributor.sendToPlayer(player, new HelmetTargetSyncPayload(
-                PersonalPlanetTarget.read(player.getPersistentData())));
+                PersonalPlanetTarget.read(player.getPersistentData()), coursePlotted));
     }
 
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent event) {

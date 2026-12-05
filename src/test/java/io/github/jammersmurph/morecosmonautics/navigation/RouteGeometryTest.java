@@ -5,6 +5,23 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class RouteGeometryTest {
     @Test
+    void anotherPlanetOnSurfaceUsesUpwardDepartureCueOnly() {
+        var guide = RouteGeometry.forCourse(false, true, -1e9, -2e9, 3e9, 1000, 2).orElseThrow();
+        assertEquals(0, guide.x());
+        assertEquals(1.88, guide.y(), 1e-12);
+        assertEquals(0, guide.z());
+        assertTrue(guide.offChart());
+    }
+
+    @Test
+    void deepSpaceAndSamePlanetKeepTheirActualBearing() {
+        var actual = RouteGeometry.project(-2000, -1000, 3000, 10000, 2);
+        assertEquals(actual, RouteGeometry.forCourse(true, true, -2000, -1000, 3000, 10000, 2));
+        assertEquals(actual, RouteGeometry.forCourse(false, false, -2000, -1000, 3000, 10000, 2));
+        assertTrue(RouteGeometry.forCourse(false, true, 1, 2, 3, 0, 2).isEmpty());
+    }
+
+    @Test
     void insideChartEndpointUsesNativeScaleAndSignedThreeDimensionalBearing() {
         var guide = RouteGeometry.project(-2000, 1000, 3000, 10000, 2).orElseThrow();
         assertEquals(-0.2, guide.x(), 1e-12);

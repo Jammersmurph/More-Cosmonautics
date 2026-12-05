@@ -31,6 +31,10 @@ public final class PlanetChartMenu extends AbstractContainerMenu {
     private long lastWrite = Long.MIN_VALUE;
     private long lastPlot = Long.MIN_VALUE;
     private long lastHelmetWrite = Long.MIN_VALUE;
+    private boolean recordingView;
+
+    /** Client presentation only; slot indexes and server inventory validation remain unchanged. */
+    public void recordingView(boolean value) { recordingView = value; }
 
     public PlanetChartMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buffer) {
         this(id, inventory, buffer.readBlockPos(), readPlanets(buffer), buffer.readVarInt());
@@ -50,14 +54,19 @@ public final class PlanetChartMenu extends AbstractContainerMenu {
         addSlot(new Slot(medium, 0, 18, 108) {
             @Override public boolean mayPlace(ItemStack stack) { return ChartWarpPoints.isMedium(stack); }
             @Override public int getMaxStackSize() { return 1; }
+            @Override public boolean isActive() { return serverSide || recordingView; }
         });
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 9; column++) {
-                addSlot(new Slot(inventory, column + row * 9 + 9, 18 + column * 18, 142 + row * 18));
+                addSlot(new Slot(inventory, column + row * 9 + 9, 18 + column * 18, 142 + row * 18) {
+                    @Override public boolean isActive() { return serverSide || recordingView; }
+                });
             }
         }
         for (int column = 0; column < 9; column++) {
-            addSlot(new Slot(inventory, column, 18 + column * 18, 200));
+            addSlot(new Slot(inventory, column, 18 + column * 18, 200) {
+                @Override public boolean isActive() { return serverSide || recordingView; }
+            });
         }
     }
 
@@ -167,7 +176,7 @@ public final class PlanetChartMenu extends AbstractContainerMenu {
             if (planet != null) {
                 // Explicit Plot selects the caller's helmet target, never another crew member's.
                 PersonalPlanetTarget.write(player.getPersistentData(), destination);
-                HelmetTargetEvents.sync(player);
+                HelmetTargetEvents.sync(player, true);
             }
             player.displayClientMessage(planet == null
                     ? Component.translatable("message.morecosmonautics.chart.route_cleared")

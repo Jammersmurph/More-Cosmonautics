@@ -19,6 +19,68 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Exercises the actual bridge's envelope/frame decision without local upstream JARs. */
 class CruiseBridgeTest {
     @Test
+    void reportedFortyFourDegreeDriftGetsNoBoostAndCanBeManuallyCorrectedAtOneHundredMetersPerSecond() throws Exception {
+        var field = CruiseBridge.class.getDeclaredField("api");
+        field.setAccessible(true);
+        Object previous = field.get(null);
+        try {
+            field.set(null, fixtureApi(field.getType()));
+            var p = new Position();
+            p.state.serverOwned = true;
+            p.state.loadedShips = 1;
+            p.state.factor = 500;
+            p.state.offCourseSpeedLimit = 100;
+            V background = new V(-35686, 0, 26002);
+            p.universe.departure.velocity = background;
+            double angle = Math.toRadians(44.3288589764);
+            p.speed = new V(background.x + 15309 * Math.cos(angle),
+                    15309 * Math.sin(angle), background.z);
+            assertEquals(1, CruiseBridge.readout(p, 0.0).orElseThrow().activeFactor());
+            V here = p.location;
+            CruiseBridge.before(p, p.universe);
+            assertEquals(background.x + 100 * Math.cos(angle), p.speed.x, 1e-8);
+            assertEquals(100 * Math.sin(angle), p.speed.y, 1e-8);
+            assertEquals(background.z, p.speed.z);
+            assertEquals(here, p.location);
+            assertEquals(0, p.ticks);
+            assertEquals(1, CruiseBridge.readout(p, 0.0).orElseThrow().activeFactor());
+            assertTrue(CruiseBridge.allowsImmediateShipHandoff(p)); // Corrective engine input remains available.
+            p.speed = new V(background.x + 500, 0, background.z); // Explicit engine-driven realignment.
+            V aligned = p.speed;
+            CruiseBridge.before(p, p.universe);
+            assertEquals(aligned, p.speed);
+            assertEquals(500, CruiseBridge.readout(p, 0.0).orElseThrow().activeFactor(), 1e-8);
+            assertFalse(p.state.failed);
+        } finally { field.set(null, previous); }
+    }
+
+    @Test
+    void precisionConeStopsRewardingOffCourseTravelEvenWithPhysicalBrakingDisabled() throws Exception {
+        var field = CruiseBridge.class.getDeclaredField("api");
+        field.setAccessible(true);
+        Object previous = field.get(null);
+        try {
+            field.set(null, fixtureApi(field.getType()));
+            var p = new Position();
+            p.state.factor = 500;
+            p.state.offCourseSpeedLimit = 0;
+            double previousFactor = 501;
+            for (double degrees : new double[]{0, 10, 12.5, 14.99, 15, 30, 44, 90, 180}) {
+                double angle = Math.toRadians(degrees);
+                p.speed = new V(100 * Math.cos(angle), 100 * Math.sin(angle), 0);
+                V speed = p.speed;
+                var readout = CruiseBridge.readout(p, 0.0).orElseThrow();
+                double expected = 1 + 499 * Math.pow(Math.max(0, Math.cos(angle)), 4)
+                        * io.github.jammersmurph.morecosmonautics.movement.OffCourseBrake.boostWeight(degrees);
+                assertEquals(expected, readout.activeFactor(), 1e-8, "angle=" + degrees);
+                assertTrue(readout.activeFactor() <= previousFactor + 1e-8);
+                previousFactor = readout.activeFactor();
+                assertEquals(speed, p.speed); // Readout never brakes or steers.
+            }
+        } finally { field.set(null, previous); }
+    }
+
+    @Test
     void emptyGasGiantFrameCompressesButNearbyBodiesAndCrossingsReturnToNativeScale() throws Exception {
         var field = CruiseBridge.class.getDeclaredField("api");
         field.setAccessible(true);

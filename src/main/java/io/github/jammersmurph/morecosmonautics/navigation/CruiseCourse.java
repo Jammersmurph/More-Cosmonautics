@@ -1,6 +1,7 @@
 package io.github.jammersmurph.morecosmonautics.navigation;
 
 import io.github.jammersmurph.morecosmonautics.movement.CruiseMetric.Vector;
+import io.github.jammersmurph.morecosmonautics.movement.OffCourseBrake;
 import java.util.Collection;
 
 /** Ship-owned course consensus and travel-direction checks; never camera/heading based. */
@@ -25,7 +26,8 @@ public final class CruiseCourse {
     public static boolean onCourse(Vector toTarget, Vector cruise) {
         // Full 3D bearing shared with the helmet waypoint. Map flattening is
         // visualization only; moving-target closing speed belongs to ETA only.
-        return alignmentCosine(toTarget, cruise) > 1e-8;
+        double error = alignmentDegrees(toTarget, cruise);
+        return Double.isFinite(error) && error < OffCourseBrake.MAX_ERROR_DEGREES;
     }
 
     /** Smooth precision reward: cos(angle)^4, from zero at 90 degrees to full boost head-on. */
