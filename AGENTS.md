@@ -9,6 +9,13 @@
 - The core uses NeoForge APIs. Optional Deep Air integration resolves public methods
   reflectively; do not make CI depend on local Prism files.
 - Movement and gravity overrides are scoped to exactly `rocketnautics:deep_space`.
+- Travel retirement supersedes the historical experimental travel rules below:
+  remove distance compression, off-course braking, orbital-height limits, ship
+  thrust multipliers, automatic clocks and immediate engine-to-orbit handoff.
+  Native Cosmonautics owns all travel/engine physics and `/rn timescale` control.
+  Retain ship courses, personal targets, holograms/chart GUI, 3D alignment, native
+  clock-aware ETA and matching arrival completion as navigation-only metadata.
+  Keep useful config files/options and all floor-anchoring work. Never relocate saves.
 - Automatic travel time acceleration is retired. Keep addon-managed clocks at 1x;
   preserve explicit `/rn timescale` and `/rn reset` overrides. Never enlarge
   atmosphere/reentry boundaries.
@@ -60,8 +67,55 @@
   near-body flight and compression-disabled/manual-clock operation remain native.
 - Landable planet/moon orbital pull is limited to 10,000 blocks/metres beyond the
   native reentry shell, using the native sphere/cube surface-distance geometry.
+  Server-synchronized `limitPlanetaryGravityRange` (default true) enables this filter;
+  false returns untouched native sources. Read the live setting at each selection.
+  Keep navigation arrival-completion envelopes independent of this toggle.
   Preserve gravity strength within range, native transition heights and celestial layout.
 - Artificial gravity is server-authoritative and synchronized in player entity data.
+  `anchorPlayerToSublevelFloor` is experimental, default false and hot-toggleable via
+  the server's common config or operator `/morecosmonautics flooranchor true|false`.
+  It never disables the generator: active generator + false gives normal gravity;
+  active generator + true anchors the player to the sublevel floor. Generator off
+  means no artificial gravity or anchoring, regardless of the option.
+  Consult the live server value each tick and synchronize active ownership to
+  clients; false withdraws all added player gravity/tilt/collision/pose hooks and
+  retains pre-experiment scalar compartment gravity. No client config authority.
+  Powered deep-space player compartments synchronize their containing ship's floor
+  quaternion too. Use Player Tilt's public unit-down gravity and tilt APIs for
+  ship-local pull/jump/body/hitbox/camera, not extra impulses or competing camera
+  rotations. Yield seats/ragdolls, magnetic boots and native movement exclusions.
+  Default block landings in these compartments remove inward ship-floor-normal
+  velocity, never world-Y or deck-tangent velocity; do not add standing brakes.
+  User-authorized floor-only magnetic attachment reuses Player Tilt's public
+  BootsSource and BootsSurfaceFilter APIs, gated by the existing flooranchor option
+  and synchronized powered-compartment state/host UUID. Only local-UP block faces
+  of that exact host ship may grip; never walls, ceiling undersides, terrain or
+  another ship. Yield custom tilt/contact handling while native boots own the player.
+  Withdraw addon boots on power/option/host loss; do not change global magnetic-boots
+  config or add custom adhesion impulses, damping, position locks or oxygen.
+  User confirmed floor-only attachment works but tilted ladders fail and recover
+  with flooranchor false. On actual climbables, yield boots/added gravity while
+  retaining the powered ship's public tilt frame for native Player Tilt/Sable
+  ladder movement. No custom climb impulses, fabricated ladder support or wall grip.
+  Preserve native rotated SAT contacts/depths, including walls/ceilings, instead
+  of world-up straightening or hiding solids. Rotate the compact body before
+  native collision-checked standing expansion; never reposition a player to fit.
+  Do not impose the ship's yaw on body tilt. Earlier tests slid and clipped
+  through the hull; new builds require explicit gameplay verification.
+  A captured standing failure retained correct generator/body/down state but
+  lost grounding and accumulated inward floor velocity. Complete only real
+  current-move solver floor contacts in the synchronized floor frame: discard
+  previous contacts each move, preserve tangent momentum/outward jumps, and
+  never fabricate support, relocate the player or correct server player motion.
+  Collision WrapOperations must use explicit late injector order (1500), not
+  priority alone: a captured runtime class put Player Tilt's world-up replacement
+  outside our earlier wrappers, bypassing them. Verify the transformed call chain
+  when changing these hooks; do not claim jump/contact fixes from math tests alone.
+  Anchored player settling uses vanilla's 0.003 per-axis deadzone in deck axes,
+  not world axes: truncating only a small world-axis part of local gravity
+  produces tangent creep. Preserve normal jump/walk momentum and inherited ship
+  carry; do not mask creep with a standing brake, custom damping or position lock.
+  Keep the existing scalar fallback when Player Tilt is absent; no client Deep Air queries.
 - Optional Sable Ragdolls compatibility uses public APIs/reflection; do not bundle
   upstream code/assets or require Prism JARs in CI. Keep surface planet/moon gravity
   native to Sable/Cosmonautics. Only ragdoll bodies in `rocketnautics:deep_space`
@@ -103,6 +157,11 @@
 - CosmoWarp's only additional location rule is DEPARTURE in `rocketnautics:deep_space`.
   Destinations are unrestricted, including Earth/surface locations. Never block
   registering/copying surface points or require landing on return.
+  User-authorized global arrival Y overrides both Warp Drive and Test Drive teleport
+  arguments with live server `chartArrivalHeight` (default 1000), in every destination
+  dimension, including existing points registered anywhere. Preserve saved point data,
+  destination dimension, native X/Z and other mods' teleports. This explicit execution
+  override supersedes the earlier new-points-only height behavior; do not rewrite saves.
 - The hologram navigation chart reads the server's live Cosmonautics universe,
   including datapack planets with loaded linked dimensions. Players select X/Z;
   charted Y comes only from server `chartArrivalHeight` (default 1000). Never

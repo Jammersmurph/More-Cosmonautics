@@ -1,8 +1,10 @@
 package io.github.jammersmurph.morecosmonautics.movement;
 
 import io.github.jammersmurph.morecosmonautics.compat.DeepAirGravity;
-import io.github.jammersmurph.morecosmonautics.compat.TravelTimeBridge;
-import io.github.jammersmurph.morecosmonautics.navigation.NavigationSettings;
+import io.github.jammersmurph.morecosmonautics.compat.NativeTravelReadout;
+import io.github.jammersmurph.morecosmonautics.GameplaySettings;
+import io.github.jammersmurph.morecosmonautics.compat.PlayerTiltGravity;
+import com.mojang.brigadier.arguments.BoolArgumentType;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.effect.MobEffects;
@@ -45,9 +47,32 @@ public final class SpaceMovement {
     public static void onPlayerTick(PlayerTickEvent.Pre event) {
         Player player = event.getEntity();
         if (!player.level().isClientSide()) {
-            boolean active = isDeepSpace(player.level()) && DeepAirGravity.hasGravity(player);
-            ((GravityState) player).morecosmonautics$setArtificialGravity(active);
+            // A seated/ragdoll player's hidden position must never sample compartment caches.
+            var sample = isDeepSpace(player.level()) && player.isAlive() && !player.isPassenger()
+                    ? DeepAirGravity.playerFrame(player) : null;
+            var frame = sample == null ? null : sample.orientation();
+            GravityState state = (GravityState) player;
+            state.morecosmonautics$setGravityShip(sample == null ? null : sample.ship());
+            state.morecosmonautics$setGravityFrame(frame);
+            state.morecosmonautics$setShipGravityEnabled(frame != null
+                    && GameplaySettings.ANCHOR_PLAYER_TO_SUBLEVEL_FLOOR.get()
+                    && net.neoforged.fml.ModList.get().isLoaded("aero_player_tilt") && PlayerTiltGravity.available());
         }
+    }
+
+    /** Yield native seats, fluids, flight, ladders and equipment-related movement modes. */
+    public static boolean usesShipGravity(Player player) {
+        return usesShipFrame(player) && !player.onClimbable();
+    }
+
+    /** A ladder needs the ship frame for native tilted climbing, but never magnetic adhesion. */
+    public static boolean usesShipFrame(Player player) {
+        return hasArtificialGravity(player) && ((GravityState) player).morecosmonautics$shipGravityEnabled()
+                && player.isAlive() && !player.isSpectator()
+                && !player.isNoGravity() && !player.getAbilities().flying
+                && !player.isPassenger() && !player.isSleeping() && !player.isFallFlying()
+                && !player.isInWater() && !player.isInLava() && !player.isInFluidType()
+                && !player.hasEffect(MobEffects.LEVITATION);
     }
 
     public static void resolveCollision(LivingEntity entity, Vec3 incoming) {
@@ -72,6 +97,29 @@ public final class SpaceMovement {
 
     public static void registerCommands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("morecosmonautics")
+                .then(Commands.literal("brake").requires(source -> source.hasPermission(2)).executes(context -> {
+                    var player = context.getSource().getPlayerOrException();
+                    String result = io.github.jammersmurph.morecosmonautics.compat.ShipMotionBridge.requestBrake(player);
+                    context.getSource().sendSuccess(() -> Component.literal(result), false);
+                    return 1;
+                }))
+                .then(Commands.literal("flooranchor").requires(source -> source.hasPermission(2))
+                        .executes(context -> {
+                            context.getSource().sendSuccess(() -> Component.literal(
+                                    "anchorPlayerToSublevelFloor=" + GameplaySettings.ANCHOR_PLAYER_TO_SUBLEVEL_FLOOR.get()
+                                    + " (live config; also requires active generator gravity and Player Tilt)"), false);
+                            return 1;
+                        })
+                        .then(Commands.argument("enabled", BoolArgumentType.bool()).executes(context -> {
+                            boolean enabled = BoolArgumentType.getBool(context, "enabled");
+                            GameplaySettings.ANCHOR_PLAYER_TO_SUBLEVEL_FLOOR.set(enabled);
+                            GameplaySettings.ANCHOR_PLAYER_TO_SUBLEVEL_FLOOR.save();
+                            context.getSource().sendSuccess(() -> Component.literal(
+                                    "anchorPlayerToSublevelFloor=" + enabled
+                                    + "; applies on the next player tick. Powered generators still provide normal gravity when false."),
+                                    true);
+                            return 1;
+                        })))
                 .then(Commands.literal("gravitydebug").executes(context -> {
                     Player player = context.getSource().getPlayerOrException();
                     for (String line : DeepAirGravity.diagnose(player)) {
@@ -84,14 +132,13 @@ public final class SpaceMovement {
                     String status = "Dimension: " + player.level().dimension().location()
                             + " | Deep Air: " + DeepAirGravity.availability()
                             + " | Artificial gravity: " + hasArtificialGravity(player)
+                            + " | Floor anchored: " + ((GravityState) player).morecosmonautics$shipGravityEnabled()
+                            + " | Ship-local down: " + CompartmentFrame.down(
+                                    ((GravityState) player).morecosmonautics$gravityFrame())
                             + " | Floating: " + isFloating(player)
                             + " | Effective gravity: " + player.getGravity();
                     context.getSource().sendSuccess(() -> Component.literal(status), false);
-                    context.getSource().sendSuccess(() -> Component.literal(TravelTimeBridge.diagnose(player)), false);
-                    context.getSource().sendSuccess(() -> Component.literal(
-                            "Configured deep-space ship engine thrust: "
-                            + NavigationSettings.SPACE_SHIP_THRUST_MULTIPLIER.get()
-                            + "x (RCS, players and other dimensions: native; fuel unchanged)"), false);
+                    context.getSource().sendSuccess(() -> Component.literal(NativeTravelReadout.diagnose(player)), false);
                     return 1;
                 })));
     }

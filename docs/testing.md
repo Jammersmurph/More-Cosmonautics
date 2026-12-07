@@ -53,14 +53,27 @@ integration testing.
 - Without Deep Air installed, startup and ordinary zero-gravity drift still work.
 - Propulsion engines on identical ships: compare acceleration and coasting in deep
   space against Cosmonautics engines, accounting for thrust rating, fuel, and mass.
-  Verify unchanged behavior in every other dimension. The addon now applies the
-  configured engine impulse boost in deep space, without editing Propulsion's config.
+  Verify unchanged behavior in every other dimension. No engine impulse boost or
+  Propulsion config edit is applied; test optional orbital handoff separately below.
 
 ## Current verification boundary
 
 The initial automated checks validate the math and build. Gameplay results must
 be recorded separately after singleplayer testing; do not call an untested
 integration verified merely because its JAR builds or the menu opens.
+
+## Opt-in immediate magnetic stabilization
+
+- Default server `magneticStabilizersHaltRotation=false`: verify native gradual
+  damping and the native small-spin stop. An unpowered stabilizer must do nothing.
+- Live-toggle true in `morecosmonautics-common.toml`, then power a stabilizer on
+  a spinning ship. All three angular velocity components must stop on its physics
+  update, without changing translation, orbital velocity or snapping orientation.
+- Test an off-center load, multiple stabilizers, low/high spin, and surface and
+  deep-space ships. Power off or toggle false: no angular lock or restoration of
+  previous spin; native thrust/torque and controls remain available.
+- Client config must not override the server. Build/math tests are not an in-game
+  verification of the runtime hook.
 
 ## 0.3.0: gravity without oxygen
 
@@ -228,8 +241,8 @@ prove rendered camera, hitbox or third-party network integration correctness.
   range is amber. Close F3: all debug-only rows disappear, but distance keeps updating.
   The normal display must retain distance even if velocity integration is unavailable.
 - Compare `/morecosmonautics status` with the hologram's actual time scale and frame.
-  An old configured `deepSpaceTravelTimescale = 20` must not activate time
-  acceleration: actual clocks remain `1` unless explicitly changed with a native command.
+  Actual clocks remain native unless explicitly changed with a native command;
+  the addon must never reset an existing manual clock.
 - Approach a moving planet, coast sideways, and coast away. Verify the orbital
   range and approaching/away state follow relative orbital velocity, not camera
   orientation. Ground/unsynchronized readouts must say unavailable, not zero.
@@ -237,6 +250,62 @@ prove rendered camera, hitbox or third-party network integration correctness.
   instance. The actual scale and simulated orbital rates must reflect that override.
   Rates assume 20 TPS, refer to the instance orbit rather than local ship speed,
   and must not be presented as a collision-safe ETA.
+
+## Responsive engines and explicit emergency brake (experimental)
+
+- In a disposable singleplayer world, use an isolated loaded ship in deep space,
+  clear of protected bodies, with native `/rn timescale 1`. With server
+  `responsiveShipEngines=true`, burn forward and then opposite using Cosmonautics
+  engines and Create Propulsion separately. Record local and orbital velocity;
+  CRUISE and the native magenta velocity marker should respond to accepted thrust
+  without waiting for the local space-box boundary. Repeat with no plotted course.
+- Compare fuel, throttle, freeze behavior, thrust caps and off-center torque with
+  the option false. No multiplied impulse, duplicate translation or lost torque.
+  RCS, jetpacks, leg thrusters, players and atmospheric flight remain native.
+- Live-toggle the option false/true. Check native timescales 0, 20 and negative:
+  assistance must yield without resetting the clock. Near-body flight must yield.
+- While standing aboard or seated, run operator `/morecosmonautics brake`.
+  Confirm departure-relative CRUISE and local translation stop on the next update,
+  but inherited planetary motion, spin, position/date, course and clock remain.
+  The brake costs no fuel and is not automatic; later thrust must work normally.
+- Refuse the brake on the surface, near bodies, with a non-1 clock, off-ship,
+  while spectating, or with `enableEmergencyOrbitBrake=false`. Recheck ownership
+  if the player dismounts or changes ship before execution.
+- Two spacecraft sharing an instance, unknown unloaded ships, and conflicting
+  courses must prevent both assists. Known ragdoll bodies are not spacecraft.
+- Build/unit-test success does not verify these runtime mixins or gameplay.
+
+## Orbital Brake block
+
+- With server `enableOrbitalBrakeRecipe=true` (default), verify normal crafting.
+  Set false and restart the world/server: the recipe must be absent from crafting,
+  recipe book and synced recipe viewers while the Creative entry and `/give`
+  remain. Existing inventory/placed brakes must still operate.
+  Run `/reload` and reconnect: recipes must stay disabled. Check an alternative
+  datapack recipe producing the same item is also removed, without removing
+  ingredient recipes. Set true, restart and verify crafting returns.
+- Craft `RSR / SLS / RSR`: R = Cosmonautics RCS Thruster, S = Magnetic Stabilizer,
+  L = Create Redstone Link. Verify one Orbital Brake, recipe book/JEI, pickaxe
+  drops, inventory model and Redstone creative entry.
+- On an assembled ship, compare wired levels 0, 1, 7, 14, 15. Feed each face,
+  including top/bottom. Zero coasts natively; 1–14 gradually damp without reversing;
+  15 immediately cancels translation, never spin. While held it keeps braking;
+  release never restores old speed. No FE, fuel, permissions or course required.
+- Set both top frequency slots with items. A Create Link transmitter with matching
+  frequencies must control analog strength. Test mismatched frequencies, channel
+  edits, transmitter removal/range loss, chunk unload/reload and save/reload.
+  Wired 7 + wireless 4 gives 7; wireless 15 overrides wired 7. Removing either
+  source falls back to the remaining live source. Multiple blocks do not stack.
+- Test surface and deep-space travel, near-body regions and native clocks 0, 1,
+  20, negative: block operation must not reset clocks, reposition ships, change
+  native boundary heights, or remove inherited planetary velocity.
+- Two spacecraft in one orbital instance: orbital changes must be withheld,
+  but the block can brake its own local rigid body only. Check unloaded unknown
+  ships, ragdoll passengers, split ships and changed hosts. Never brake another
+  ship. Empty-hand right-click must expose the shared-instance limitation.
+- Remove/unload/disassemble/warp the brake ship: no stale powered controller may
+  keep braking a previous host. Test dedicated-server startup and top frequency
+  editing/rendering separately. Automated tests do not establish these results.
 
 ## Experimental hyperspace sky (default off)
 
@@ -256,6 +325,10 @@ prove rendered camera, hitbox or third-party network integration correctness.
 
 ## Planetary gravity range and escape regression
 
+- Toggle server `limitPlanetaryGravityRange` true/false/true without restarting.
+  False must restore native source selection; true must restore the 10,000-metre
+  limit below. Verify synchronized client predictions and reconnect behavior.
+  No position/velocity reset, altered reentry height or changed arrival envelope.
 - Landable planet/moon pull must end at most **10,000 blocks/metres beyond the
   native reentry shell** (30,000 m above a surface with a 20,000 m transition height).
   This is not 10,000 km. Verify Vesper no longer retains its frame tens of thousands
@@ -276,14 +349,33 @@ prove rendered camera, hitbox or third-party network integration correctness.
 - Repeat on the Overworld, Moon, and a datapack world; test with a real assembled
   rocket as well as an unmounted player. No boundary offset or player boost is allowed.
 - Continue beyond the planet's gravitational influence into the star's frame.
-  The clock must stay at `1`; engine thrust follows the configured multiplier
-  (native at the default `1`).
+  The clock must stay native; engine thrust remains unmodified.
 - Approach another planet at a safe speed and brake with reverse engines; native
-  reentry must still work. Ship engines return to native force in the surface dimension.
+  reentry must still work. Ship engines remain native in every dimension.
 - `/rn timescale` and `/rn reset`, including setting an already-current value,
   must preserve manual control across subsequent planetary/star frame changes.
 
-## Ship-only deep-space engine boost
+## Native travel retirement regression
+
+- Verify the server config retains chart arrival height and jetpack control, common
+  config retains floor anchoring/reentry protection, and client config remains intact.
+  Removed travel modifier options must not appear in the live config specification.
+- Compare native engine acceleration, reverse/lateral burns, torque, fuel, freezing
+  and engine-to-orbit transfer with upstream behavior. Plot/Clear and changing course
+  alignment must never clamp speed, add displacement, impose height walls or change thrust.
+- Test native clocks 0, 1, 20 and negative values through `/rn timescale`, reset,
+  save/reload and frame transitions. Check speeds/ETA without automatic clock writes.
+- Verify saved ships retain position and momentum, course ownership and deferred arrivals.
+  Check chart GUI, holograms, helmet targets, cursor tooltips and 3D alignment guidance.
+- Build/packet/math/API checks are not gameplay verification; record both separately.
+
+<details>
+<summary>Historical retired travel experiments — not applicable to current builds</summary>
+
+The following old engine/compression checklist is retained as investigation history
+only. These implementations, options and their physics-specific tests are removed.
+
+### Retired ship-only deep-space engine boost
 
 - Start with a disposable balanced ship, unfrozen, far from other ships. Use a low
   throttle and compare the default `spaceShipThrustMultiplier = 1` against an
@@ -313,7 +405,7 @@ prove rendered camera, hitbox or third-party network integration correctness.
 - Build/unit tests do not prove these engine hooks, acceleration, braking, or high-speed
   arrival safety work in-game. Record actual measured results separately.
 
-## Experimental empty-space compression
+### Retired experimental empty-space compression
 
 - Use a disposable ship/world and leave `spaceShipThrustMultiplier = 1`.
   Compare compression factors `1` and `1000` at identical physical cruise speed.
@@ -410,6 +502,43 @@ prove rendered camera, hitbox or third-party network integration correctness.
   Record startup and gameplay results separately; inspect logs for cruise fallback
   warnings. Native/older packets with no trailer must not enable mapping.
 
+</details>
+
+## Generator-powered floor-only magnetic boots
+
+- Leave Player Tilt's all-surface Magnetic Boots client option off. With a powered,
+  sealed compartment and `/morecosmonautics flooranchor true`, walk/jump/stand on
+  the owning ship's floor. Native boots should attach only to local-UP block faces.
+- Roll and invert the ship. Its local floor remains eligible; walls, underside
+  ceilings, terrain and another ship never become addon magnetic surfaces.
+- Check corners, stairs, edges, crouching, normal jumps and double-jump release.
+  Preserve native Player Tilt controls; no custom movement impulses/position locks.
+- Climb ladders on upright, rolled and inverted ships with flooranchor on/off.
+  On an actual climbable, release addon boots/gravity but retain the powered ship
+  frame through Player Tilt's public tilt API for native ladder movement. Check
+  climbing up/down, crouch-hold, dismounting at both ends and returning to the floor.
+- Turn the generator off/on, breach/leave the compartment, switch ships, toggle
+  flooranchor false/true, enter seats/ragdolls, die/reconnect and change dimensions.
+  Withdraw addon boots on loss of authority, with normal gravity when the generator
+  is on but floor anchoring is false, and no added gravity when the generator is off.
+- Verify the old unbooted fallback does not compete with native boots body/camera/
+  collision ownership. Test without Player Tilt and with manual personal boots too.
+- Rules/build/API checks are not proof of attachment, idle stability, wall rejection
+  or runtime collision ordering. Record actual singleplayer gameplay results.
+
+## Global CosmoWarp arrival height
+
+- From deep space, warp to old and newly registered surface points at different Y
+  values. Every actual destination uses server `chartArrivalHeight` (default 1000),
+  preserving native X/Z and dimension. Repeat GUI, ComputerCraft and crystal/card use.
+- Change the server setting live and warp to the same saved point: use the new Y
+  without rewriting saved point coordinates. Surface registration/copying stays allowed.
+- Repeat with short-range Test Drive jumps: preserve native computed X/Z, override Y.
+  Other mods' teleports and native planetary transitions must not receive this rule.
+- Check fuel/charge/departure gates, exact ship placement and seats in a disposable,
+  user-selected world. No terrain/ship clearance scan is provided. Unit tests and
+  bytecode call-site checks do not prove runtime mixin application or safe arrival.
+
 ## Native planetary transition regression
 
 - Far-coordinate investigation: a native backend probe around X = -19.1 million
@@ -456,18 +585,17 @@ prove rendered camera, hitbox or third-party network integration correctness.
 ## Arrival course completion
 
 - Plot a target and fly to its existing protected envelope. Verify automatic
-  clearing of native ship userdata and matching hologram routes, no course-based
-  compression/brake on departure, and unchanged personal helmet target.
-- Test native sphere faces and cube faces/edges/corners, with compression enabled
-  and disabled. Do not enlarge gravity, atmosphere or reentry shells.
+  clearing of native ship userdata and matching hologram routes, unchanged physical
+  travel on departure, and unchanged personal helmet target.
+- Test native sphere faces and cube faces/edges/corners.
+  Do not enlarge gravity, atmosphere or reentry shells.
 - Check both before and after propagation so fast native steps cannot enter the
   arrival region and transfer to the surface without completing the course.
 - Arrival must not brake physical momentum, cut thrust, change position/date, alter
   equipment controls, clear another crew's different target, or select a new course.
 - Complete a known unloaded ship's course, save/reload, then load it. Clear only
   its still-matching target; an explicit replacement course must not be overwritten.
-  Unknown unloaded occupants must still fail closed. Test client course metadata
-  updates even with compression 1 and height limiting disabled.
+  Unknown unloaded occupants must still fail closed. Test client course metadata updates.
 
 ## Sable Ragdolls compatibility
 
@@ -489,8 +617,7 @@ prove rendered camera, hitbox or third-party network integration correctness.
   Overlapping powered compartments on different hosts must not choose an arbitrary floor.
 - Ragdoll aboard a ship with a plotted course: its limbs must not create a course
   conflict. Repeat unload/reload/save/reconnect; unknown real ship occupants still
-  prevent compression. A ragdoll-only instance must not acquire ship-only height or
-  off-course caps. Do not treat ordinary uncharted spacecraft as passengers.
+  withhold shared guidance. Do not treat ordinary uncharted spacecraft as passengers.
 - Enter/exit ragdoll mode while rolled in zero-G. Let the ragdoll mod own camera,
   pose, rendering and controls with no lingering addon roll. Test first/third-person
   views, recovery and respawn. Preserve native grabs, equipment, fuel and damage.
@@ -533,19 +660,25 @@ prove rendered camera, hitbox or third-party network integration correctness.
   state before joining a different world/server, including with the same planet ID.
 - Test positive/zero/negative target closing speeds: ETA is explicitly an estimate
   or unavailable, not invented. Native SPD and effective departure-relative CRS
-  may differ legitimately under compression. No arbitrary landing/XYZ target is sent.
+  may differ by reference frame and native clock. No arbitrary landing/XYZ target is sent.
 - With two players tracking different planets on the same ship, verify private
   target updates and unchanged ship course. Only local singleplayer startup/
   gameplay is authorized for now; multiplayer behavior remains an unverified test.
 - Hover the red chart marker near the centre, corners and bottom edge. Compact
-  speed/distance/ETA/boost text must follow the actual cursor, like an item tooltip.
+  speed/distance/ETA text must follow the actual cursor, like an item tooltip.
   Hold Shift to reveal diagnostics. There must be no duplicate widget-top tooltip,
   no overlap with inventory hit regions, and no change to map drag/cursor zoom.
 - Unit tests cover private NBT/packet ownership, optional-target round trips,
   projection/behind-camera handling, and compact tooltip contents. These do not
   prove native helmet mixin application, visibility gates or sky/HUD alignment.
 
-## Hard orbital-height boundary
+<details>
+<summary>Historical retired height-boundary and braking experiments</summary>
+
+These options and behaviors no longer exist. Do not use this historical checklist
+as current acceptance criteria.
+
+### Retired hard orbital-height boundary
 
 - In empty deep space with a loaded ship, approach root Y +/-10,000,000 metres.
   Outward orbital Y velocity must stop at the boundary and travel must not exceed it.
@@ -570,7 +703,7 @@ prove rendered camera, hitbox or third-party network integration correctness.
   full compressed propagation, native-only prediction, custom-body expansion and
   metadata round trips. They do not replace in-game flight and visibility checks.
 
-## Off-course braking assist
+### Retired off-course braking assist
 
 - Plot a ship course and get outside protected body regions. With the default
   `offCourseShipSpeedLimit = 100`, exceed 15° of 3D course error: physical
@@ -596,6 +729,10 @@ prove rendered camera, hitbox or third-party network integration correctness.
 - Test local player jetpacks/RCS/equipment and native engine force/fuel/torque:
   no new per-entity/local speed cap or thrust multiplier. Only the server-owned
   native ship instance's off-course cruise vector is affected.
+</details>
+
+## Retained helmet alignment guides
+
 - Compare the gold TARGET diamond with the cyan CRUISE cross. The native world-space
   velocity square must disappear only while replacement guides are valid, returning
   without a personal target or if live navigation data fails. Native controls remain
@@ -679,3 +816,90 @@ prove rendered camera, hitbox or third-party network integration correctness.
 - Verify ordinary Cosmonautics planetary transitions still work: we do not patch
   the shared sublevel teleporter.
 - Without CosmoWarp installed, this optional integration must not prevent startup.
+## Ship-local compartment gravity (experimental)
+
+- Follow-up idle issue: clipping/jump improved after wrapper ordering, but the
+  user reported continuous deck creep with no directional link to world down.
+  The successful contact trace retains about 0.00136 blocks/tick of tangent
+  motion. Vanilla aiStep's world-axis 0.003 cutoff discards the traced local
+  gravity's small world-Y component; projecting this incomplete vector on the
+  floor reproduces that creep magnitude. Revised anchoring preserves the full
+  vector through world-axis rounding and applies the same cutoff in deck axes.
+  This is native-sized settling, not a standing brake, speed cap or position lock.
+  The disabled path remains unchanged. Verify no-input idle over 60 seconds,
+  walk/release, jump, native ship carry, rotating ships and hot-disable in game.
+  The new idle-creep correction is not yet gameplay-verified.
+- **Successful follow-up, 2026-12-05 13:58:** after correcting wrapper order,
+  the user reported the requested standing/jump retest worked. The trace now
+  contains 231 solver-contact events and 18 completed grounded floor contacts,
+  where the failing build logged none. This is a successful singleplayer test
+  in the user's tilted ship, not exhaustive coverage of all hulls, poses,
+  ship rotations or multiplayer. The hot toggle was separately user-confirmed.
+  Temporary collision-class export JVM flags were removed afterward.
+- Runtime class dump, 2026-12-05: the installed collision method called Player
+  Tilt's world-up wrappers outside our floor wrappers. For tilted, non-booted
+  players the upstream floor classifier returned world-Y directly without
+  calling our wrapper; this explains the missing solver-contact trace events.
+  Revised wrappers use explicit injector order 1500, after upstream order 1000.
+  Verify in a fresh transformed-class dump that the actual `collide` call sites
+  enter our outer wrappers. A source/annotation test alone is not that verification.
+  Follow-up dump at 2026-12-05 13:53: verified all five actual collision call
+  sites now enter More Cosmonautics' wrappers before Player Tilt's originals.
+  This verifies runtime wiring, not successful standing/jumping gameplay.
+- Captured 2026-12-05 standing failure: generator and floor mode stay active,
+  supplied down agrees with body up, both relevant chunks are loaded, and the
+  pose handoff has completed. While collision restricts position, grounding is
+  false and inward speed builds to about 0.86 blocks/tick on a nearly sideways
+  floor. This rules out generator dropout/activation as the initial cause in
+  this trace; power state clears only after the player leaves the compartment.
+- Revised contact completion classifies actual solver normals against the
+  synchronized sublevel floor, and only for the controlled client/player with
+  enabled anchoring. Each move discards previous contacts. A confirmed floor
+  contact clears only inward surface-normal velocity and supplies grounding;
+  no actual contact means no correction. Walls, ceilings, outward jumps,
+  tangent walking momentum and the disabled path must remain unchanged.
+   Broader surface/pose/ship-rotation coverage remains outstanding after the
+   successful follow-up above.
+- Earlier in-game failures: user reported world-down pulling/sliding with
+  correct body/camera orientation, including after the default landing-normal
+  change; the next test clipped out of the ship when enabling gravity. The
+  pre-experiment JAR was restored. Do not claim either regression resolved from
+  automated vector tests alone; the later runtime dump and user retest above
+  provide the actual evidence for this ship.
+- Use a disposable world copy for the next test. Keep the feature off initially:
+  `anchorPlayerToSublevelFloor=false` in `config/morecosmonautics-common.toml`.
+  Verify the original behavior, then save `true` while the world is running, or
+  use operator `/morecosmonautics flooranchor true`; no world/game restart.
+  Check both status and persisted config. Hot-disable with `false` and verify
+  all experimental gravity, tilt, contact and pose ownership is withdrawn.
+  Repeat on/off while powered, airborne, swimming and seated.
+- The option never disables the generator: on + false gives normal gravity;
+  on + true gives sublevel-floor anchoring; off gives neither artificial gravity
+  nor anchoring for either option value. Check this entire matrix.
+- Test activation from floating and standing in low-clearance and open rooms.
+  The compact body must orient before standing expansion; failure to fit must
+  retain a smaller native pose, never push/teleport through hull or ceiling.
+  Pure ship yaw must not snap body orientation. Check walls/ceilings remain solid.
+- `/morecosmonauticsgravitytrace` starts an explicit four-second client-only log
+  of the gravity-source callback, movement, landing and drag stages. Run while
+  standing in the powered tilted room with movement keys released. It does not
+  change motion, inspect client Deep Air caches or run continuously by default.
+- In singleplayer, choose a test world and assemble a sealed room with a powered,
+  redstone-enabled Deep Air gravity generator in `rocketnautics:deep_space`.
+  Do not add oxygen solely for gravity; confirm no breathability is granted.
+- With Player Tilt and Camera Sync installed, test upright, 45°/90° rolled,
+  pitched and inverted ships. Down must be the ship's local -Y and jump must be
+  local +Y, with normal deck walking, step/sneak behavior and head clearance.
+  Check `/morecosmonautics status` for synchronized ship-local down.
+- Rotate the ship while standing and airborne; check body, hitbox, camera and
+  interaction rays agree, with no doubled camera rotation or duplicate gravity.
+- On a stationary 45° rolled deck, release movement keys and stand for at least
+  30 seconds: gravity must not become world-down sliding after landing. Repeat
+  at 90° and inverted; verify walking momentum and jumps are not artificially braked.
+- Cut power, disable redstone, breach the compartment and leave the room.
+  Allow Deep Air's cache delay; verify return to native zero-G, not stale gravity.
+- Check seats, ragdoll seats, magnetic boots, creative/elytra flight, ladders and
+  fluids retain native control. Do not sample Deep Air at a hidden seated player.
+- Check planet/moon surfaces remain native and missing Player Tilt retains the
+  existing world-down fallback. Check dedicated-server startup separately.
+- Automated floor-vector tests are not proof of walking/collision gameplay.

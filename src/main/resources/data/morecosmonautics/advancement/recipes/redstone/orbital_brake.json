@@ -1,0 +1,17 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_link": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [{ "items": ["create:redstone_link"] }]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": { "recipe": "morecosmonautics:orbital_brake" }
+    }
+  },
+  "requirements": [["has_link", "has_the_recipe"]],
+  "rewards": { "recipes": ["morecosmonautics:orbital_brake"] }
+}

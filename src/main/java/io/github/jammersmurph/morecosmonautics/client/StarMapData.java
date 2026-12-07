@@ -32,7 +32,7 @@ public final class StarMapData {
     public Optional<BodyInfo> information(String name) { return Optional.ofNullable(information.get(name)); }
 
     public record Flight(StarMapBody.Point velocity, Map<ResourceLocation, StarMapBody.Point> targetVelocities,
-                         int timescale, Optional<CruiseBridge.Readout> cruise, String compressionStatus) {
+                         int timescale, Optional<CruiseBridge.Readout> cruise) {
         public Flight { targetVelocities = Map.copyOf(targetVelocities); }
     }
 
@@ -132,17 +132,15 @@ public final class StarMapData {
             if (inSpace) {
                 Object received = api.received.invoke(null);
                 Object shipOrbit = api.receivedOrbit.invoke(received);
-                observer = point(CruiseBridge.navigationPosition(received, date, rootFrame,
-                        api.orbitPosition.invoke(shipOrbit, date, rootFrame)));
-                StarMapBody.Point velocity = point(CruiseBridge.navigationVelocity(received, date, rootFrame,
-                        api.velocity.invoke(api.orbitPv.invoke(shipOrbit, date, rootFrame))));
+                observer = point(api.orbitPosition.invoke(shipOrbit, date, rootFrame));
+                StarMapBody.Point velocity = point(api.velocity.invoke(api.orbitPv.invoke(shipOrbit, date, rootFrame)));
                 var targetVelocities = new HashMap<ResourceLocation, StarMapBody.Point>();
                 for (StarMapBody body : bodies) {
                     if (body.dimension() != null) targetVelocities.put(body.dimension(), point(api.velocity.invoke(
                             api.planetPv.invoke(nativeBodies.get(body.name()), date, rootFrame))));
                 }
                 flight = new Flight(velocity, targetVelocities, (int) api.timescale.invoke(received),
-                        CruiseBridge.readout(received, date), CruiseBridge.availability(received));
+                        CruiseBridge.readout(received, date));
                 Object cruise = CruiseBridge.cruiseVelocity(received, date, rootFrame);
                 if (cruise != null) motion = point(cruise);
             }

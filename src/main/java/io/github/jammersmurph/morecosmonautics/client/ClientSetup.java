@@ -7,6 +7,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import io.github.jammersmurph.morecosmonautics.navigation.ChartMenus;
+import io.github.jammersmurph.morecosmonautics.brake.BrakeBlocks;
+import com.simibubi.create.foundation.blockEntity.renderer.SmartBlockEntityRenderer;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 
 @EventBusSubscriber(modid = MoreCosmonautics.MOD_ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public final class ClientSetup {
@@ -20,5 +23,10 @@ public final class ClientSetup {
     @SubscribeEvent
     public static void screens(RegisterMenuScreensEvent event) {
         event.register(ChartMenus.PLANET_CHART.get(), PlanetChartScreen::new);
+    }
+
+    @SubscribeEvent
+    public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(BrakeBlocks.ORBITAL_BRAKE_ENTITY.get(), SmartBlockEntityRenderer::new);
     }
 }

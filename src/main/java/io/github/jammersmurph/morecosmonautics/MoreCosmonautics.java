@@ -21,6 +21,7 @@ import io.github.jammersmurph.morecosmonautics.navigation.ChartMenus;
 import io.github.jammersmurph.morecosmonautics.navigation.HologramNavigation;
 import io.github.jammersmurph.morecosmonautics.navigation.NavigationSettings;
 import io.github.jammersmurph.morecosmonautics.network.ChartNetworking;
+import io.github.jammersmurph.morecosmonautics.brake.OrbitalBrakeRecipeGate;
 
 @Mod(MoreCosmonautics.MOD_ID)
 public final class MoreCosmonautics {
@@ -32,18 +33,29 @@ public final class MoreCosmonautics {
         modBus.addListener(ChartNetworking::register);
         modBus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, JetpackGate::creativeContents);
         ChartMenus.MENUS.register(modBus);
+        io.github.jammersmurph.morecosmonautics.brake.BrakeBlocks.register(modBus);
+        NeoForge.EVENT_BUS.addListener(
+                io.github.jammersmurph.morecosmonautics.brake.OrbitalBrakeController::onServerTick);
         container.registerConfig(ModConfig.Type.CLIENT, ClientSettings.SPEC);
         container.registerConfig(ModConfig.Type.COMMON, GameplaySettings.SPEC);
         container.registerConfig(ModConfig.Type.SERVER, NavigationSettings.SPEC);
         DeepAirGravity.initialize();
+        if (net.neoforged.fml.ModList.get().isLoaded("aero_player_tilt")) {
+            io.github.jammersmurph.morecosmonautics.compat.PlayerTiltGravity.initialize();
+        }
         RagdollCompat.initialize();
         NeoForge.EVENT_BUS.addListener(SpaceMovement::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(SpaceMovement::registerCommands);
         NeoForge.EVENT_BUS.addListener(HologramNavigation::interact);
         NeoForge.EVENT_BUS.addListener(JetpackGate::starting);
+        NeoForge.EVENT_BUS.addListener(OrbitalBrakeRecipeGate::starting);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, JetpackGate::datapackSync);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, OrbitalBrakeRecipeGate::datapackSync);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, JetpackGate::attributes);
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> {
+            io.github.jammersmurph.morecosmonautics.compat.ShipMotionBridge.clear();
+            io.github.jammersmurph.morecosmonautics.brake.OrbitalBrakeController.clear();
+            io.github.jammersmurph.morecosmonautics.compat.EngineOrbitHandoff.clear();
             GravityCompartmentScanner.clear();
             ViewNetworking.clear();
             WarpDriveGate.clear();

@@ -116,7 +116,6 @@ class ShipCruiseBridgeTest {
                 instance.loaded.add(ship);
                 instance.loaded.add(limb);
                 ShipCruiseBridge.refresh(instance, null);
-                assertEquals(1, instance.state.loadedShips);
                 assertEquals("test:moon", instance.state.courseTarget);
                 assertFalse(instance.state.courseConflict);
                 assertTrue(instance.state.ragdollBodies.contains(limb.id.toString()));
@@ -126,7 +125,6 @@ class ShipCruiseBridgeTest {
                 instance.loaded.add(foreignIdentity);
                 ShipCruiseBridge.refresh(instance, null);
                 assertTrue(instance.state.courseConflict); // A carried block's foreign identity cannot hide a real ship.
-                assertEquals(2, instance.state.loadedShips);
                 instance.loaded.remove(foreignIdentity);
                 instance.loaded.remove(limb);
                 instance.unloaded.put(limb.id, null);
@@ -139,7 +137,6 @@ class ShipCruiseBridgeTest {
                 assertEquals("test:moon", instance.state.courseTarget);
                 instance.loaded.clear();
                 ShipCruiseBridge.refresh(instance, null);
-                assertEquals(0, instance.state.loadedShips); // Rag-only instance cannot acquire ship caps.
                 assertEquals("", instance.state.courseTarget);
                 instance.unloaded.clear();
                 ShipCruiseBridge.refresh(instance, null);

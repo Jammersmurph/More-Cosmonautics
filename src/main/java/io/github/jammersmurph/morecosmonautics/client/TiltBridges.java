@@ -31,6 +31,14 @@ public final class TiltBridges {
         return body && PlayerTiltBridge.drives(player);
     }
 
+    public static void floorBootsTick(Player player) {
+        if (body) FloorBoots.tick(player);
+    }
+
+    public static void clearFloorBoots() {
+        if (body) FloorBoots.clear();
+    }
+
     public static boolean suppressed(Player player) {
         return camera && CameraSyncBridge.suppressed(player)
                 || body && PlayerTiltBridge.suppressed();

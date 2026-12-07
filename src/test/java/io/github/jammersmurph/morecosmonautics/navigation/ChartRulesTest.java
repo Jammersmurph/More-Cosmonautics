@@ -58,15 +58,16 @@ class ChartRulesTest {
     }
 
     @Test
-    void legacyTravelCompressionDefaultsNativeAndShipBoostIsConfigurable() {
-        assertEquals(1, NavigationSettings.DEEP_SPACE_TRAVEL_TIMESCALE.getDefault());
-        assertSame(NavigationSettings.DEEP_SPACE_TRAVEL_TIMESCALE,
-                NavigationSettings.SPEC.getValues().get("deepSpaceTravelTimescale"));
-        assertEquals(1.0, NavigationSettings.SPACE_SHIP_THRUST_MULTIPLIER.getDefault());
-        assertSame(NavigationSettings.SPACE_SHIP_THRUST_MULTIPLIER,
-                NavigationSettings.SPEC.getValues().get("spaceShipThrustMultiplier"));
-        assertEquals(1000, NavigationSettings.DISTANCE_COMPRESSION.getDefault());
-        assertSame(NavigationSettings.DISTANCE_COMPRESSION,
-                NavigationSettings.SPEC.getValues().get("deepSpaceDistanceCompression"));
+    void obsoleteTravelOptionsAreAbsentButUsefulSettingsRemain() {
+        for (String key : java.util.List.of("deepSpaceTravelTimescale", "spaceShipThrustMultiplier",
+                "deepSpaceDistanceCompression", "offCourseShipSpeedLimit", "deepSpaceShipHeightLimit")) {
+            assertNull(NavigationSettings.SPEC.getValues().get(key));
+        }
+        assertEquals(false, NavigationSettings.DISABLE_JETPACK.getDefault());
+        assertTrue(NavigationSettings.LIMIT_PLANETARY_GRAVITY_RANGE.getDefault());
+        assertTrue(NavigationSettings.RESPONSIVE_SHIP_ENGINES.getDefault());
+        assertTrue(NavigationSettings.EMERGENCY_ORBIT_BRAKE.getDefault());
+        assertTrue(NavigationSettings.ENABLE_ORBITAL_BRAKE_RECIPE.getDefault());
+        assertEquals(6, NavigationSettings.SPEC.getValues().size());
     }
 }

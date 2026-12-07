@@ -4,7 +4,6 @@ import io.github.jammersmurph.morecosmonautics.MoreCosmonautics;
 import io.github.jammersmurph.morecosmonautics.movement.CruiseAccess;
 import io.github.jammersmurph.morecosmonautics.navigation.CruiseCourse;
 import io.github.jammersmurph.morecosmonautics.navigation.ChartRoute;
-import io.github.jammersmurph.morecosmonautics.movement.SpaceRules;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.invoke.MethodHandle;
@@ -14,26 +13,20 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.phys.AABB;
-import org.joml.Vector3dc;
 
 /** Native ship userdata owns courses; players and chart selection never own a shared orbit's target. */
 public final class ShipCruiseBridge {
     private static volatile Api api;
     private static boolean warned;
     private ShipCruiseBridge() {}
-
-    public record Context(Object ship, Object instance, Object position, UUID id, double mass) {}
 
     public static Object containingShip(BlockEntity engine) throws ReflectiveOperationException {
         resolve();
@@ -66,7 +59,6 @@ public final class ShipCruiseBridge {
             Object position = api.instancePosition.invoke(instance);
             var loaded = new ArrayList<Object>();
             api.collect.invoke(instance, server, (Consumer<Object>) loaded::add);
-            state.loadedShips = 0;
             Map<?, ?> unloaded = (Map<?, ?>) api.unloaded.invoke(instance);
             var courses = new HashMap<String, String>();
             var occupants = new java.util.HashSet<String>();
@@ -81,7 +73,6 @@ public final class ShipCruiseBridge {
                         continue;
                     }
                     state.ragdollBodies.remove(id);
-                    state.loadedShips++;
                     CompoundTag data = (CompoundTag) api.userData.invoke(ship);
                     String target = data == null ? "" : data.getString(CruiseCourse.KEY);
                     boolean malformed = data != null && data.contains(CruiseCourse.KEY)
@@ -131,7 +122,7 @@ public final class ShipCruiseBridge {
         } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
             try { ((CruiseAccess) instancePosition(instance)).morecosmonautics$cruise().courseConflict = true; }
             catch (ReflectiveOperationException | RuntimeException ignored) { /* native fallback */ }
-            if (!warned) MoreCosmonautics.LOGGER.warn("Ship course consensus unavailable; cruise held at native scale", error);
+            if (!warned) MoreCosmonautics.LOGGER.warn("Ship course consensus unavailable; course guidance withheld", error);
             warned = true;
         }
     }
@@ -168,23 +159,6 @@ public final class ShipCruiseBridge {
         return instance.getClass().getMethod("getPosition").invoke(instance);
     }
 
-    public static Context context(Object ship, BlockEntity engine) throws ReflectiveOperationException {
-        resolve();
-        if (ship == null || !api.shipType.isInstance(ship) || (boolean) api.removed.invoke(ship)) return null;
-        if (!(engine.getLevel() instanceof ServerLevel level)
-                || !SpaceRules.isDeepSpace(level.dimension().location().toString())
-                || api.level.invoke(ship) != level) return null;
-        Vector3dc p = (Vector3dc) api.posePosition.invoke(api.pose.invoke(ship));
-        if (!Double.isFinite(p.x()) || !Double.isFinite(p.y()) || !Double.isFinite(p.z())) return null;
-        Object manager = api.managerInstance.invoke(null, level.getServer());
-        Object instance = api.instanceAt.invoke(manager, (int) p.x(), (int) p.z());
-        if (instance == null || !((AABB) api.bounds.invoke(instance)).contains(p.x(), p.y(), p.z())) return null;
-        refresh(instance, level.getServer());
-        double mass = (double) api.mass.invoke(api.massTracker.invoke(ship));
-        if (!Double.isFinite(mass) || mass <= 0) return null;
-        return new Context(ship, instance, api.instancePosition.invoke(instance), (UUID) api.id.invoke(ship), mass);
-    }
-
     private static void resolve() throws ReflectiveOperationException {
         if (api != null) return;
         ClassLoader loader = ShipCruiseBridge.class.getClassLoader();
@@ -193,8 +167,6 @@ public final class ShipCruiseBridge {
         Class<?> sable = Class.forName("dev.ryanhcode.sable.Sable", false, loader);
         Field helper = sable.getField("HELPER");
         Class<?> instance = Class.forName("dev.devce.rocketnautics.content.orbit.DeepSpaceInstance", false, loader);
-        Class<?> manager = instance.getMethod("getManager").getReturnType();
-        Method pose = ship.getMethod("logicalPose"), massTracker = ship.getMethod("getMassTracker");
         Method plot = ship.getMethod("getPlot");
         Class<?> holder = Class.forName("dev.ryanhcode.sable.sublevel.plot.PlotChunkHolder", false, loader);
         Method chunk = holder.getMethod("getChunk");
@@ -204,18 +176,13 @@ public final class ShipCruiseBridge {
                 MethodType.methodType(baseShip, Level.class, Vec3i.class));
         api = new Api(ship, helper, containing,
                 ship.getMethod("getUserDataTag"), ship.getMethod("setUserDataTag", CompoundTag.class),
-                ship.getMethod("getUniqueId"), ship.getMethod("isRemoved"), ship.getMethod("getLevel"),
-                pose, pose.getReturnType().getMethod("position"), massTracker,
-                massTracker.getReturnType().getMethod("getMass"), instance.getMethod("getPosition"),
+                ship.getMethod("getUniqueId"), ship.getMethod("isRemoved"), instance.getMethod("getPosition"),
                 instance.getMethod("collectLoadedSublevels", MinecraftServer.class, Consumer.class),
-                instance.getMethod("getUnloadedSublevels"), manager.getMethod("getInstance", MinecraftServer.class),
-                manager.getMethod("getInstanceForPos", int.class, int.class), instance.getMethod("boundingBox"),
+                instance.getMethod("getUnloadedSublevels"),
                 plot, plot.getReturnType().getMethod("getLoadedChunks"), chunk, chunk.getReturnType().getMethod("getBlockEntities"));
     }
 
     private record Api(Class<?> shipType, Field helper, MethodHandle containing, Method userData, Method setUserData,
-                       Method id, Method removed, Method level, Method pose, Method posePosition,
-                       Method massTracker, Method mass, Method instancePosition, Method collect, Method unloaded,
-                       Method managerInstance, Method instanceAt, Method bounds,
+                        Method id, Method removed, Method instancePosition, Method collect, Method unloaded,
                        Method plot, Method loadedChunks, Method chunk, Method blockEntities) {}
 }

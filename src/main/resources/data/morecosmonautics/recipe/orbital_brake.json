@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "RSR",
+    "SLS",
+    "RSR"
+  ],
+  "key": {
+    "R": { "item": "rocketnautics:rcs_thruster" },
+    "S": { "item": "rocketnautics:magnetic_stabilizer" },
+    "L": { "item": "create:redstone_link" }
+  },
+  "result": { "id": "morecosmonautics:orbital_brake", "count": 1 }
+}

@@ -45,6 +45,72 @@ player's compartment restores normal gravity and walking friction instead of
 drift. The server queries Deep Air's public compartment status and synchronizes
 the result to clients. Deep Air remains optional.
 
+**Player floor anchoring is experimental and OFF by default.** The gravity generator
+works regardless of this option. On the server,
+`config/morecosmonautics-common.toml` contains:
+
+```toml
+anchorPlayerToSublevelFloor = false
+```
+
+This is **hot-toggleable**: saving the config applies it on subsequent player
+ticks without restarting Minecraft or reloading the world. Operators can also use
+`/morecosmonautics flooranchor true` or `false` to change and save the same option
+live; omit the value to inspect it. Only the server's value controls clients.
+Turning it off withdraws the added gravity/tilt/collision/pose hooks, retaining
+the pre-experiment world-down compartment behavior. It does not relocate players,
+reset their momentum or change generators, ragdoll gravity or oxygen.
+
+- **Generator on + option true:** anchor the player to the sublevel floor, with
+  matching gravity, orientation and supporting pose/collision handling.
+- **Generator on + option false:** normal world-down compartment gravity, without
+  the addon's floor anchoring.
+- **Generator off:** no artificial gravity or floor anchoring, regardless of the option.
+
+When enabled with **Player Tilt** installed, powered deep-space compartments
+synchronize the containing ship's floor orientation too. Its public gravity API
+supplies ship-local down and redirects jumps away from that floor.
+The latest experimental integration also supplies Player Tilt's own **Magnetic
+Boots**, filtered to **local-UP block faces on the exact generator-owning ship**.
+It does not make walls, ceiling undersides, terrain or another ship magnetic.
+This is ship-local UP even when the ship is rolled or inverted. No all-surface
+Magnetic Boots config is enabled or changed. Generator power/compartment loss or
+turning `flooranchor` off withdraws the addon attachment. Native Player Tilt handles
+grip, movement, jumping, hitbox and camera while attached; the addon does not add
+another standing brake or position lock. Personal boots remain native outside this
+powered floor-anchor mode. This new integration still needs gameplay verification.
+The user confirmed the floor-only attachment works, but reported tilted-ship
+ladders failing (upright ladders work, and disabling floor anchoring restores climbing).
+The latest ladder handoff retains the ship-relative public tilt while releasing
+boots and addon gravity on actual climbables, so native Player Tilt/Sable ladder
+movement can own climbing. This ladder correction still needs gameplay verification.
+
+The existing unbooted/fallback path remains:
+Player Tilt owns the rotated body/hitbox and camera through its Camera Sync
+integration; the addon adds no second camera rotation or movement controller.
+The revised collision integration keeps Sable's actual floor/wall/ceiling contact
+normals and separation depths rather than Player Tilt's world-up straightening
+and ceiling hiding. Activation first orients the compact floating body; standing
+expansion is left to the existing collision-checked pose logic. Ship heading yaw
+is not imposed on the body. No player coordinate correction or standing brake is added.
+For actual floor contacts in the current move, the revised path also completes
+grounding and removes only velocity into that surface. It never keeps an old
+contact alive in the air or cancels an outward jump.
+For default block landings in those compartments, resolve contact against the
+ship floor normal instead of clearing world-Y speed, which would turn gravity
+into sideways sliding. Preserve deck-tangent walking momentum and outward jumps.
+Seats/ragdolls, magnetic boots, flight, fluids and ladders retain native ownership.
+Without Player Tilt, the existing scalar/world-down gravity fallback remains.
+Earlier experimental builds still slid and a later test clipped out of the ship.
+After correcting the runtime wrapper order, the user reported the standing/jump
+retest worked; the trace confirmed actual solver contacts and grounding.
+The live toggle was also user-confirmed. This remains experimental, with broader
+activation, sideways/inverted deck, clearance and multiplayer checks outstanding.
+The user subsequently reported idle deck creep. The revised native-sized movement
+deadzone operates in deck axes so it cannot truncate a small world-axis component
+of gravity into tangent motion; this latest correction still needs gameplay testing.
+Use a disposable world copy for further tests.
+
 The generator now starts Deep Seas' incremental compartment scanner itself when
 powered; an oxygenator/diffuser is **not required for gravity**. Existing oxygen
 devices retain scanner priority. Scanning does not supply oxygen or make a vacuum
@@ -69,194 +135,129 @@ generators' energy/redstone status. The diagnostic is read-only.
 The reference instance uses Create Propulsion 2.0 with
 `useAtmosphericPressure=false`, `maxPropulsionSpeed=0.0`, and `propulsionDrag=0.0`.
 Its thrusters already have no atmospheric penalty, configured propulsion speed
-cap, or extra propulsion drag in space. The addon now boosts ship engine impulses
-**only in `rocketnautics:deep_space`**; no global Propulsion config is changed.
+cap, or extra propulsion drag in space. Engine impulse strength remains native;
+the optional responsive-engine handoff below changes when accepted translation
+reaches orbit. No global Propulsion config is changed.
 This is not a claim that differently sized/fueled
 Cosmonautics and Propulsion engines have identical numerical thrust; ship acceleration
 and orbital behavior still need an in-game comparison.
 
-### Faster ship acceleration
+### Immediate magnetic stabilization (opt in)
 
-Server setting in `morecosmonautics-server.toml`:
-
-```toml
-spaceShipThrustMultiplier = 1.0
-```
-
-Boosts the physical impulse of Cosmonautics ship engines/boosters and Create
-Propulsion 2.0 engines **only on the server in `rocketnautics:deep_space`**.
-The default `1` retains native thrust; opt in to a boost with a larger value
-(the live setting accepts up to `1000`). Forward,
-reverse, and vector-engine thrust receive the same factor. Off-center thrust also
-produces more torque, so balanced engine placement is important. RCS (including
-Propulsion's single RCS), jetpacks, leg thrusters and player movement stay native.
-All other dimensions, fuel consumption, native throttle/activation, visual effects,
-and engine application points remain unchanged. Native force submission and any
-existing physics limits remain in charge; frozen ships do not bypass freezing.
-
-This is more **acceleration**, not a velocity multiplier, instant speed change, or
-speed cap removal. Engine readouts still show the upstream nominal rating, not the
-boosted physical force. It does not promise a particular interplanetary trip time.
-An ideal accelerate/brake trip's duration scales with the square root of force,
-not directly with it. Gameplay tuning is still required.
-
-**Automatic time acceleration is retired**, even if an existing config retains
-`deepSpaceTravelTimescale = 20`; that legacy key is ignored. Addon-managed clocks
-remain at native `1x`. Explicit native `/rn timescale` and `/rn reset` commands
-are preserved; explicit non-1 clock overrides suspend distance compression.
-`/morecosmonautics status` reports the actual clock/frame, configured engine factor,
-and compression state.
-
-### Experimental empty-space compression
+In the server's `config/morecosmonautics-common.toml`:
 
 ```toml
-deepSpaceDistanceCompression = 1000
+magneticStabilizersHaltRotation = false
 ```
 
-Defaults to `1000`; set to `1` for native traversal. In empty space outside protected body regions,
-each physical cruise metre traverses up to 1,000 nominal navigation metres.
-The added displacement is relative to a persisted departure-planet reference:
-inherited planetary orbital drift is not multiplied. Existing space instances
-without a reference choose the nearest landable body once, without moving their
-saved position.
+Set this to `true` to make **powered Cosmonautics magnetic stabilizers cancel
+ship rotation immediately** on their physics update instead of capped damping.
+It is live-toggleable and applies in every dimension. The default `false` keeps
+native behavior. Unpowered stabilizers remain inactive. This stops spin only:
+linear velocity, orbital drift and orientation are not changed or locked.
+Other engines/controls remain native; later torque can rotate the ship again
+when stabilization is off. Gameplay verification is still pending.
 
-Compression also respects the **ship's plotted course**:
+### Native travel and retained navigation
 
-- With no ship course, travel stays at native `1x`: **no distance compression**.
-- With a course, use the **same cruise vector displayed by the red arrow** to
-  grade full 3D alignment toward the live target, matching the helmet guides.
-  The angled chart projection is visualization only. Moving-target
-  closing speed informs ETA, not a separate boost veto. Sideways/backwards
-  cruise directions stay at `1x`; pointing the ship/camera is not enough.
-- Better travel alignment earns more compression, smoothly:
-  `1 + (configured factor - 1) × cos(course error)^4 × course-cone weight`.
-  Perfect alignment gets the full factor. The cone weight fades smoothly from
-  full at **10°** to zero at **15°**, independently of whether physical braking is
-  enabled. At **15° or more, travel is native 1x**—44° drift is not rewarded.
-  This scales only the added cruise displacement, not thrust, physical momentum or
-  steering. Protected-body clipping can reduce the active factor further.
-- Added travel also fades smoothly over the final **100 km outside the target's
-  protected envelope**, reaching native `1x` at the envelope. This is not a larger
-  atmosphere or reentry boundary. Other intervening bodies remain swept/protected.
-- **Plot course** / **Clear course** changes the course of the ship containing that
-  table, using native ship userdata. Mere selection/search does not. Everyone on
-  that ship shares its course; the most recent explicit action on an aboard table
-  wins. Surface ships can plot before departure. Re-plot existing table courses
-  once after updating to this experimental ship-owned course format.
-- **Arrival completes the course automatically** at the target's existing protected
-  body/reentry envelope. The ship's course and matching hologram routes clear, so
-  course-based compression/braking stop and do not resume on departure. Known
-  unloaded ships retain a deferred completion until their matching course can be
-  cleared safely. Personal helmet targets remain available for landing/orientation.
-  Arrival does not cut engines, stop physical momentum or change reentry heights.
-- Different native space instances are independent. Within a *shared* instance,
-  all ships must agree, including whether they are uncharted. Conflicting courses
-  or unknown unloaded occupants force `1x`; one crew's target never wins implicitly.
-  Known unloaded ship courses are retained in instance save metadata.
-- Stationary tables still plot hologram bearings but do not assign targets to
-  players or unrelated ships. Clearing a ship's course does not delete other
-  tables' saved hologram bearings; the tooltip identifies the active ship course.
+Cosmonautics owns orbital motion, ship engine impulses, predictions and clocks.
+Distance compression, off-course braking, orbital-height caps, thrust boosts and
+their configuration options have been removed. Existing ships are not relocated,
+and old option values no longer affect travel.
 
-Planet/star sizes, nominal celestial positions, surface dimensions, native clocks,
-stored physical velocities and engine forces are unchanged. Movement stays native
-inside protected envelopes. Eligibility uses actual geometry, not the controlling
-gravity frame: a distant gas giant's large native influence region must not disable
-empty-space cruise. Every added segment is swept
-against all bodies, stopping outside their native reentry shell plus the gravity
-buffer; cube guards conservatively enclose rotating corners. This prevents the
-**added compressed movement** from skipping bodies, not arbitrary native overspeed.
-Approach and brake cautiously: this is experimental, not an autopilot.
+Use native `/rn timescale <integer>` or `/rn timescale reset` to control the
+current shared instance's orbital clock. The addon never sets that clock.
+`/morecosmonautics status` reports the native clock/frame and navigation identity.
 
-Distance labels retain nominal navigation units. Map motion, the hologram's native
-velocity arrow and navigation-speed readouts include mapped travel; F3 also shows
-physical cruise speed and the active mapping factor. The departure reference is
-saved with the native instance, and optional versioned position metadata is copied
-to client predictions. Native packets without metadata remain uncompressed.
-Reflection failures disable mapping for that position and log a native fallback.
-Build/API checks are not proof of in-game approach, braking or prediction safety.
+- **Plot course / Clear course** still manage ship-owned native userdata.
+  Selecting a chart body alone does not change a course.
+- Courses, saved routes, holograms, chart GUI, personal helmet targets and full
+  3D departure-relative alignment guidance remain. None steer or brake a ship.
+- Shared-instance conflicts withhold shared course guidance rather than choosing
+  one crew's target. Known unloaded ship courses retain their identity.
+- Arrival clears only the arriving ship's matching course/routes at the existing
+  protected body envelope, including deferred completion for known unloaded ships.
+  Personal helmet targets, physical momentum, engines and reentry heights remain.
+- Readouts use native positions and velocities. Speed and current-closing-rate ETA
+  account for the native clock, including pause/reverse, without altering predictions.
 
-#### Steering and braking diagnostics
+Useful config files remain: floor anchoring, chart arrival height, optional jetpack
+restriction, reentry protection and client settings are not removed.
 
-Turning a ship does not rotate its existing orbital velocity. Also, native
-Cosmonautics separates local ship motion inside a space instance from that
-instance's orbital motion: its ship-to-orbit transfer is gated by the local
-space-box boundary. A lateral/reverse burn can initially change local motion
-without immediately changing the orbit; compression can magnify the distance
-traversed during that delay.
+### Responsive engines and emergency brake (experimental)
 
-`/morecosmonautics status` now reports the last observed **nonzero native
-ship-to-orbit velocity change**, its signed components, frame and simulation age,
-plus physical cruise velocity relative to the departure reference. This is a
-read-only diagnostic of the instance's net native handoff, not a thrust gauge for
-one engine, and is not saved/sent to client predictions. Compare samples before
-and during a reverse/sideways burn. No new transfer means this code has not
-observed the burn reaching orbital motion yet; it does not prove the engine failed.
-The red map arrow now shows the same departure-relative cruise vector used by the
-boost, independent of map focus. Signed closing speed and ETA still track the
-moving target; range can grow even while that cruise arrow points toward it.
+Native Cosmonautics can leave orbital velocity unchanged while a ship is in the
+central region of its deep-space sublevel. `responsiveShipEngines` (default `true`,
+server config) transfers the **accepted** translation from ship-engine impulses to
+Cosmonautics' native orbital queue immediately for the eligible loaded spacecraft.
+It applies only in `rocketnautics:deep_space`, at native 1x clock, outside
+protected body regions, and when the loaded instance has one known spacecraft and
+no course/ship ownership conflict. It never scales thrust, fuel, torque, RCS or
+player equipment, and it does not add compression or automatic steering.
 
-Eligible cruise ships now hand off **accepted engine translation immediately**
-through the native orbital queue, instead of waiting for the local boundary.
-The same measured velocity delta is removed from local ship motion, so it cannot
-be exported again at the boundary. Stored velocity is not multiplied. Off-center
-engine torque, application points and native fuel/throttle/cap rules stay intact.
-Propulsion's accepted queued engine contribution is separated from other queued
-forces while retaining the original total torque; RCS/drag remain local/native.
-Frozen/rejected forces with no measured response cannot become orbital thrust.
+`enableEmergencyOrbitBrake` (default `true`, server config) enables the operator
+command `/morecosmonautics brake`. The command is explicit assistance, not normal
+physics: it queues a server-side cancellation of departure-relative orbital drift
+and local ship translation for the ship you are aboard, preserving inherited
+planetary motion, position/date, spin, clocks and course. It refuses when the same
+safety conditions are not met (shared/unloaded/near-body ship, non-1x clock, not
+aboard, or missing snapshot). Engines can accelerate again after braking.
 
-This handoff remains available while off-course so reverse/lateral burns can
-correct the trajectory without enabling compression in the wrong direction.
-It also remains available with no course, without adding compressed displacement.
-It is disabled inside protected body regions, at compression factor `1`, under
-non-1 native clock overrides, or when shared courses conflict/are unknown. It does
-not erase old local drift, add damping/autopilot, boost RCS, or alter player motion.
-Native-integration failure restores the original local delta when export fails
-and disables further immediate handoffs with a logged warning. Gameplay testing
-of direction changes, freeze behavior and shared instances remains required.
+### Orbital Brake block
 
-### Off-course ship braking assist
+`morecosmonautics:orbital_brake` is a ship-mounted, **FE-free analog brake**.
+Craft one with four RCS Thrusters in the corners, four Magnetic Stabilizers on
+the edges, and one Create Redstone Link in the center:
 
-`offCourseShipSpeedLimit = 100.0` caps **physical departure-relative cruise speed**
-to 100 m/s when its departure-relative cruise is more than 15° off its plotted target in 3D.
-Compression stays at 1x in that off-course region, so a huge wrong-way drift can be
-braked and redirected. Set the limit to `0` to disable this assist.
-The boost fades smoothly over 10–15° before reaching
-1x, rather than abruptly switching from a large factor at the cone boundary.
+```text
+R S R
+S L S
+R S R
+```
 
-**No ship target = no speed limit and no compression.** This is an explicit active
-braking assist, not ordinary inertia, a thrust multiplier, autopilot or steering.
-It scales down the existing cruise vector without turning it, teleporting the ship,
-accelerating the clock or multiplying inherited planetary orbital motion.
-Clearing a course does not magically restore the velocity already removed.
+The recipe is optional. In the world's `serverconfig/morecosmonautics-server.toml`:
 
-The assist requires loaded ships and a non-conflicting native instance course.
-It stays native near protected bodies, in surface dimensions, with unknown/shared
-course conflicts, or under non-1 manual clocks. Local player equipment and RCS
-controls are not capped. Separate ships sharing a native orbital instance still
-share that instance's orbit; the shared-course safety rules remain in force.
+```toml
+enableOrbitalBrakeRecipe = true
+```
 
-### Hard orbital-height boundary
+Set `false` for **Creative/commands-only** access: recipes producing the brake
+are removed, including datapack-added alternatives. Its Creative entry and
+existing items/placed brakes still work. The default `true` keeps the recipe
+above. Restart the world/server after changing; datapack reloads preserve the
+disabled recipe policy.
 
-`deepSpaceShipHeightLimit = 10000000` keeps empty-space spacecraft within a
-base **±10,000 km** orbital-Y band, preventing enormous vertical excursions.
-This is universe-root altitude, not the Minecraft build height or chart arrival Y.
-Set it to `0` to disable.
+It accepts redstone from all six neighbors and has a built-in **Create Redstone
+Link receiver**. Set the two frequency slots on its top with matching items,
+as with a normal Create link. Wired and wireless inputs combine using the
+strongest signal, not a sum:
 
-- At the boundary, outward vertical **orbital momentum stops**. Native and compressed
-  travel are clipped; horizontal momentum, engine force/fuel and torque are unchanged.
-- Ships already outside the band are **not teleported**: they may return inward,
-  but cannot move farther outward. This does not automatically level or steer them.
-- The live band automatically widens around landable planets, including inclined
-  moons and out-of-plane datapack destinations, with conservative body clearance.
-  Planets, gravity/reentry shells and celestial layout are unchanged.
-- Near protected bodies, surface flight and explicit non-1 clocks remain native.
-  The boundary requires loaded ships, but **does not require a plotted course or
-  compression**. “No course = no speed cap” still applies to the separate off-course
-  braking assist; this vertical boundary is an independent rule.
-- Server-authoritative boundary settings also constrain client position predictions.
-  Player equipment/local movement controls are not altered.
+- **0:** released, no added braking.
+- **1–14:** gradual damping, stronger with increasing signal.
+- **15:** immediate cancellation of travel on the next server update.
+
+While powered it continues braking; releasing it never restores previous speed.
+Multiple brake blocks on one ship use the strongest input rather than stacking.
+Right-click empty-handed for input/status. It is in the Redstone creative tab.
+On surfaces it brakes only its host ship's local translation. In deep space it
+also brakes departure-relative orbital drift, preserving inherited planetary
+motion, position/date, rotation, course and clock. Unlike the operator command,
+the block does not require a course, native 1x clock, body clearance, or FE.
+**Shared/unknown spacecraft in the same native orbit prevent orbital braking**;
+only the host's local translation is then braked, with that limitation shown
+in its status. No other ship's motion is changed.
+
+This is explicit nonphysical assistance, not an autopilot or an orientation lock.
+Gravity and engine torque remain native. Runtime wireless reception, ship
+braking, transitions and dedicated-server startup still need gameplay testing.
 
 ### Limited planetary gravity range
+
+Toggle `limitPlanetaryGravityRange` in `morecosmonautics-server.toml` (default `true`).
+Set it to `false` to restore native Cosmonautics orbital gravity range. The server
+setting also controls client predictions and is read on each gravity-source selection;
+no restart is required. Existing orbits respond through native gravity selection,
+without teleporting ships. Navigation arrival completion keeps its existing envelope.
 
 Landable planets and moons retain their **native gravitational strength**, but
 their deep-space pull is restricted to at most **10,000 blocks/metres beyond their
@@ -351,12 +352,12 @@ On a planetary surface, a plotted course to another planet gives an **upward
 departure arrow** on the physical hologram, labeled “Ascend to deep space”.
 After entering deep space it uses the actual target bearing again. This is only
 the addon pointer: native hologram bodies, saved ship courses, distance telemetry,
-alignment/compression physics and planetary transition boundaries are unchanged.
+native travel physics and planetary transition boundaries are unchanged.
 
 The map uses Cosmonautics' existing server-synchronized universe, including
 datapack worlds, rather than a fixed list or copied artwork. In deep space, a small
 **red arrow** marks the native orbital position and points along the ship/instance's
-**departure-relative cruise velocity used by compression**, not camera/look direction.
+**departure-relative cruise velocity**, not camera/look direction.
 A red dot is used when projected motion is zero/unavailable. The marker is drawn
 above planets so it stays visible when they overlap. A dashed gold line shows the
 actual ship course; a muted cyan line distinguishes a different personal HUD target.
@@ -367,8 +368,8 @@ Default trip readouts are compact; hold **Shift** for frame/closing-speed diagno
 Hover the red arrow/dot for live departure-relative cruise speed, selected-target
 centre distance, and an **estimated ETA at the current closing speed**. Receding or
 stationary motion shows no arrival estimate. This is not an intercept/braking plan
-and does not predict future course or compression changes. The tooltip also shows
-the active compression factor, physical cruise speed, and near-body/disabled status.
+and does not predict future course or clock changes. Shift reveals physical cruise
+speed, course information and the native orbital clock.
 
 Select a planet and choose **Plot course** to add a live cyan bearing
 line and destination marker to that table's existing 3D display. **Clear course**
@@ -440,7 +441,7 @@ equipment, collision handling, recovery or damage settings.
   scale with Sable's substep duration. Overlapping powered hosts do not select an
   arbitrary gravity direction. No oxygen/breathability is granted.
 - Limbs/corpses are passengers, not independent uncharted spacecraft: they do not
-  veto their carrier's course or enable ship-only speed/height limits by themselves.
+  veto their carrier's course.
   Known ragdoll identity is retained while unloaded; unknown real ships still fail closed.
 - The native ragdoll camera owns seated players. Our zero-G orientation yields
   immediately, including any leftover fallback roll.
@@ -453,7 +454,7 @@ the planet/ship transition matrix in `docs/testing.md` still needs gameplay test
 
 Select a planet in the chart and press **Track HUD** at the bottom-left.
 The adjacent **Clear** affects only your personal HUD target. These are separate
-from **Plot course/Clear course**, which manage the ship's compression course.
+from **Plot course/Clear course**, which manage the ship's navigation course.
 An explicit **Plot course** also sets the plotting player's personal target;
 clearing the ship course leaves personal targets intact. Other crew targets never change.
 Two players aboard the same ship may track different planets without changing
@@ -482,12 +483,12 @@ view/projection matrix, including native camera integration, without adding came
 rotations. Missing live universe data produces no fabricated marker.
 While these guides are available, a cyan cross labeled **CRUISE** replaces the
 native world-space orbital-velocity square and shows departure-relative travel.
-Align CRUISE with TARGET to improve compression; facing TARGET alone is not enough.
+Align CRUISE with TARGET to travel toward it; facing TARGET alone does not turn momentum.
 Native camera/alignment controls remain unchanged. Without a valid personal
 target the native velocity square remains, and is not a planet waypoint.
 If your personal target differs from the ship's plotted course (or no ship course
 is set), the trip line says **HUD ONLY**. Tracking a personal planet never changes
-the ship course or silently enables its target-based boost.
+the ship course or changes physical travel.
 
 Targets are validated and saved per player, synchronized only to that player,
 retained through reconnect/respawn/dimension changes, and cleared from client state
@@ -523,13 +524,17 @@ chartArrivalHeight = 1000
 
 Use **Create config → Other Mods → More Cosmonautics → Server** in a loaded
 singleplayer world to change it without restarting. The open chart displays the
-server's height, never an editable client Y. Changes affect **newly recorded
-points only**; old destinations keep their saved coordinates.
+server's height, never an editable client Y. This is now the **global CosmoWarp
+arrival height**, not just a chart-recording default. Every Warp Drive teleport
+(GUI or ComputerCraft) and short-range Test Drive jump uses this live Y, including
+old crystals/cards and points registered directly on a planet. X/Z and destination
+dimension stay native. Saved point data is not rewritten; its Y is overridden only
+when teleporting. The teleport target uses exactly the configured Y (default 1000).
 
 **This is not an arrival-clearance scan.** Configure an altitude above terrain
 and buildings but below the planet's space-transition boundary. Other ships and
 unusually tall datapack worlds may occupy the chosen point. X/Z must be within
-the destination's world border. Custom non-charted warp points remain unrestricted.
+the destination's world border. Non-charted warp points use the same global Y.
 
 ### Reentry damage
 

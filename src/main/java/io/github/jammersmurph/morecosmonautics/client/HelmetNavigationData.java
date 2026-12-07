@@ -2,7 +2,7 @@ package io.github.jammersmurph.morecosmonautics.client;
 
 import io.github.jammersmurph.morecosmonautics.MoreCosmonautics;
 import io.github.jammersmurph.morecosmonautics.compat.CruiseBridge;
-import io.github.jammersmurph.morecosmonautics.movement.CruiseMetric.Vector;
+import io.github.jammersmurph.morecosmonautics.navigation.NavigationMath.Vector;
 import io.github.jammersmurph.morecosmonautics.navigation.CruiseCourse;
 import io.github.jammersmurph.morecosmonautics.navigation.NavigationReadout;
 import java.lang.reflect.Method;
@@ -42,8 +42,7 @@ public final class HelmetNavigationData {
             if (!bearing.isFinite() || !Double.isFinite(distance) || distance <= 1e-8) return Optional.empty();
             int clock = (int) api.timescale.invoke(received);
             Object orbit = api.orbit.invoke(received);
-            Vector3d velocity = vector(CruiseBridge.navigationVelocity(received, date, frame,
-                    api.velocity.invoke(api.orbitPv.invoke(orbit, date, frame))));
+            Vector3d velocity = vector(api.velocity.invoke(api.orbitPv.invoke(orbit, date, frame)));
             Vector3d targetVelocity = vector(api.velocity.invoke(api.planetPv.invoke(planet, date, frame)));
             var measured = NavigationReadout.measure(bearing.x, bearing.y, bearing.z, velocity.x, velocity.y, velocity.z,
                     targetVelocity.x, targetVelocity.y, targetVelocity.z, clock);

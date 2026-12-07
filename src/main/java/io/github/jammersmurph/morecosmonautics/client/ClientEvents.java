@@ -14,6 +14,7 @@ import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import io.github.jammersmurph.morecosmonautics.movement.SpaceMovement;
+import io.github.jammersmurph.morecosmonautics.movement.GravityTrace;
 import io.github.jammersmurph.morecosmonautics.compat.JetpackGate;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -25,17 +26,25 @@ public final class ClientEvents {
 
     @SubscribeEvent
     public static void beforeTick(ClientTickEvent.Pre event) {
+        TiltBridges.floorBootsTick(Minecraft.getInstance().player);
         ZeroGView.preTick();
     }
 
     @SubscribeEvent
     public static void afterTick(ClientTickEvent.Post event) {
         ZeroGView.postTick();
+        var player = Minecraft.getInstance().player;
+        if (player != null) {
+            GravityTrace.record(player, "client-tick-end", "");
+            GravityTrace.tick(player);
+        }
     }
 
     @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+        TiltBridges.clearFloorBoots();
         ZeroGView.reset();
+        GravityTrace.clear();
         HyperspaceSky.reset();
         HelmetNavigationHud.reset();
     }
@@ -48,6 +57,8 @@ public final class ClientEvents {
 
     @SubscribeEvent
     public static void respawn(ClientPlayerNetworkEvent.Clone event) {
+        TiltBridges.clearFloorBoots();
+        GravityTrace.clear();
         HyperspaceSky.reset();
         HelmetNavigationHud.resetView();
     }
@@ -70,6 +81,15 @@ public final class ClientEvents {
 
     @SubscribeEvent
     public static void registerDiagnostics(RegisterClientCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("morecosmonauticsgravitytrace").executes(context -> {
+            var player = Minecraft.getInstance().player;
+            if (player == null) return 0;
+            GravityTrace.start(player);
+            player.displayClientMessage(Component.literal(
+                    "Recording 4 seconds of gravity/movement to latest.log. Release movement keys; no physics changed."),
+                    false);
+            return 1;
+        }));
         event.getDispatcher().register(Commands.literal("morecosmonauticsview").executes(context -> {
             var player = Minecraft.getInstance().player;
             if (player == null) {

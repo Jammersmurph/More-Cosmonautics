@@ -36,6 +36,13 @@ ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.morecosmonautics]]
+modId = "create"
+type = "required"
+versionRange = "[6.0.10,6.1)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.morecosmonautics]]
 modId = "rocketnautics"
 type = "required"
 versionRange = "[26.08.307,)"

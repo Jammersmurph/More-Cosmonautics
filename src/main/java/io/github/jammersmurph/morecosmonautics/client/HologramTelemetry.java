@@ -11,7 +11,6 @@ import org.joml.Vector3d;
 import net.minecraft.ChatFormatting;
 import io.github.jammersmurph.morecosmonautics.compat.CruiseBridge;
 import java.util.ArrayList;
-import java.util.Locale;
 
 /** Read-only sampling of the same synchronized orbital state used by the native magenta vector. */
 public final class HologramTelemetry {
@@ -40,8 +39,7 @@ public final class HologramTelemetry {
             Object position = api.received.invoke(null);
             int scale = (int) api.timescale.invoke(position);
             Object orbit = api.orbit.invoke(position);
-            Vector3d velocity = vector(CruiseBridge.navigationVelocity(position, date, frame,
-                    api.velocity.invoke(api.orbitPv.invoke(orbit, date, frame))));
+            Vector3d velocity = vector(api.velocity.invoke(api.orbitPv.invoke(orbit, date, frame)));
             Vector3d targetVelocity = vector(api.velocity.invoke(api.planetPv.invoke(planet, date, frame)));
             var measured = NavigationReadout.measure(dx, dy, dz, velocity.x, velocity.y, velocity.z,
                     targetVelocity.x, targetVelocity.y, targetVelocity.z, scale);
@@ -63,9 +61,6 @@ public final class HologramTelemetry {
             CruiseBridge.readout(position, date).ifPresent(readout -> {
                 lines.add(Component.translatable("gui.morecosmonautics.chart.cruise_physical",
                         NavigationReadout.speed(readout.physicalSpeed())));
-                lines.add(Component.translatable("gui.morecosmonautics.chart.cruise_navigation",
-                        NavigationReadout.speed(readout.navigationSpeed()),
-                        String.format(Locale.ROOT, "%.1f", readout.activeFactor())));
             });
             return lines;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {

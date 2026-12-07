@@ -1,6 +1,6 @@
 package io.github.jammersmurph.morecosmonautics.navigation;
 
-import io.github.jammersmurph.morecosmonautics.movement.CruiseMetric.Vector;
+import io.github.jammersmurph.morecosmonautics.navigation.NavigationMath.Vector;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -23,30 +23,23 @@ class CruiseCourseTest {
     }
 
     @Test
-    void gateUsesCruiseDirectionRatherThanCameraOrAMovingTargetEtaVeto() {
+    void guidanceUsesCruiseDirectionAndRejectsUndefinedBearings() {
         Vector toTarget = new Vector(1000, 0, 0);
-        assertTrue(CruiseCourse.onCourse(toTarget, new Vector(100, 0, 0)));
-        assertFalse(CruiseCourse.onCourse(toTarget, new Vector(-100, 0, 0)));
-        assertFalse(CruiseCourse.onCourse(toTarget, Vector.ZERO));
-        assertFalse(CruiseCourse.onCourse(Vector.ZERO, new Vector(100, 0, 0)));
-        assertFalse(CruiseCourse.onCourse(toTarget, new Vector(Double.NaN, 0, 0)));
+        assertEquals(0, CruiseCourse.alignmentDegrees(toTarget, new Vector(100, 0, 0)));
+        assertEquals(180, CruiseCourse.alignmentDegrees(toTarget, new Vector(-100, 0, 0)));
+        assertTrue(Double.isNaN(CruiseCourse.alignmentDegrees(toTarget, Vector.ZERO)));
+        assertTrue(Double.isNaN(CruiseCourse.alignmentDegrees(Vector.ZERO, new Vector(100, 0, 0))));
+        assertTrue(Double.isNaN(CruiseCourse.alignmentDegrees(toTarget, new Vector(Double.NaN, 0, 0))));
     }
 
     @Test
-    void boostSmoothlyRewardsTheFullThreeDimensionalAngle() {
+    void guidanceMeasuresTheFullThreeDimensionalAngle() {
         Vector target = direction(0);
-        double previous = 2;
         for (double angle : new double[]{0, 15, 30, 45, 60, 89, 90, 120, 180}) {
-            double expected = angle >= 90 ? 0 : Math.pow(Math.cos(Math.toRadians(angle)), 4);
-            double weight = CruiseCourse.alignmentWeight(target, direction(angle));
-            assertEquals(expected, weight, 1e-12);
-            assertTrue(weight <= previous + 1e-12);
-            assertEquals(weight, CruiseCourse.alignmentWeight(target, direction(-angle)), 1e-12);
-            previous = weight;
+            assertEquals(angle, CruiseCourse.alignmentDegrees(target, direction(angle)), 1e-10);
+            assertEquals(angle, CruiseCourse.alignmentDegrees(target, direction(-angle)), 1e-10);
         }
-        assertEquals(0.25, CruiseCourse.alignmentWeight(target, direction(45)), 1e-12);
         assertEquals(45, CruiseCourse.alignmentDegrees(target, direction(45)), 1e-10);
-        assertEquals(0, CruiseCourse.alignmentWeight(target, Vector.ZERO));
     }
 
     @Test
@@ -54,14 +47,8 @@ class CruiseCourseTest {
         Vector earth = new Vector(169056441.5411811, -324876509.9286326, -463578470.89654875);
         Vector cruise = new Vector(7.1284462613548385, -99.63020620014899, -4.7965890394243615);
         assertEquals(52.705871413417015, CruiseCourse.alignmentDegrees(earth, cruise), 1e-8);
-        assertFalse(CruiseCourse.onCourse(earth, cruise));
-        assertTrue(io.github.jammersmurph.morecosmonautics.movement.OffCourseBrake.offCourse(
-                CruiseCourse.alignmentDegrees(earth, cruise)));
         Vector aligned = earth.multiply(500 / earth.length());
         assertEquals(0, CruiseCourse.alignmentDegrees(earth, aligned), 1e-5);
-        assertEquals(1, CruiseCourse.alignmentWeight(earth, aligned), 1e-12);
-        assertFalse(io.github.jammersmurph.morecosmonautics.movement.OffCourseBrake.offCourse(
-                CruiseCourse.alignmentDegrees(earth, aligned)));
     }
 
     @Test
@@ -69,7 +56,7 @@ class CruiseCourseTest {
         assertEquals(90, CruiseCourse.alignmentDegrees(new Vector(1, 0, 0), new Vector(0, 1, 0)), 1e-10);
         assertEquals(0, CruiseCourse.alignmentDegrees(new Vector(0, -1000, 0), new Vector(0, -100, 0)), 1e-10);
         assertEquals(180, CruiseCourse.alignmentDegrees(new Vector(0, -1000, 0), new Vector(0, 100, 0)), 1e-10);
-        assertEquals(0.25, CruiseCourse.alignmentWeight(new Vector(1, 0, 0), new Vector(1, 1, 0)), 1e-12);
+        assertEquals(45, CruiseCourse.alignmentDegrees(new Vector(1, 0, 0), new Vector(1, 1, 0)), 1e-10);
     }
 
     private static Vector direction(double degrees) {

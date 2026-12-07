@@ -61,20 +61,18 @@ public final class MapShipTooltip {
         if (flight != null) {
             if (flight.cruise().isPresent()) {
                 var cruise = flight.cruise().get();
-                if (details && !cruise.reason().equals("course_conflict")) {
+                if (cruise.courseConflict()) lines.add(line("map_ship_course_conflict"));
+                if (details) {
                     lines.add(cruise.target().isEmpty() ? line("map_ship_course_none")
                             : line("map_ship_course", cruise.target()));
                 }
-                lines.add(line("map_ship_compression", String.format(Locale.ROOT, "%.1f", cruise.activeFactor())));
-                if (details || cruise.activeFactor() <= 1) lines.add(line("map_ship_compression_" + cruise.reason(), cruise.body()));
                 if (Double.isFinite(cruise.courseErrorDegrees())) {
                     lines.add(line("map_ship_course_error", String.format(Locale.ROOT, "%.1f", cruise.courseErrorDegrees())));
                 }
-                if (details && !cruise.reason().equals("no_reference")) lines.add(line("cruise_physical",
+                if (details) lines.add(line("cruise_physical",
                         NavigationReadout.speed(cruise.physicalSpeed())));
-            } else {
-                lines.add(line("map_ship_compression_" + flight.compressionStatus()));
             }
+            if (details) lines.add(line("native_clock", flight.timescale()));
         }
         lines.add(line(details ? "map_ship_eta_hint" : "map_ship_details_hint"));
         var result = Component.empty();

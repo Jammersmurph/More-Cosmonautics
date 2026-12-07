@@ -11,6 +11,8 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.fml.ModList;
 import org.joml.Vector3d;
 import org.joml.Quaterniondc;
+import org.joml.Quaternionf;
+import io.github.jammersmurph.morecosmonautics.movement.CompartmentFrame;
 
 import java.lang.reflect.Method;
 import java.util.UUID;
@@ -46,7 +48,7 @@ public final class DeepAirGravity {
                     pose.getReturnType().getMethod("transformPositionInverse", Vector3d.class),
                     subLevel.getMethod("getUniqueId"),
                     status.getMethod("of", UUID.class, Vector3d.class, long.class),
-                    status.getMethod("hasGravity"));
+                    status.getMethod("hasGravity"), pose.getReturnType().getMethod("orientation"));
             MoreCosmonautics.LOGGER.info("Deep Air artificial-gravity bridge enabled");
         } catch (ReflectiveOperationException | LinkageError error) {
             fail(error);
@@ -54,23 +56,43 @@ public final class DeepAirGravity {
     }
 
     public static boolean hasGravity(Player player) {
+        return gravityFrame(player) != null;
+    }
+
+    /** One server-only sample supplies both power state and the exact containing ship's floor. */
+    public static Quaternionf gravityFrame(Player player) {
+        PlayerFrame sample = playerFrame(player);
+        return sample == null ? null : sample.orientation();
+    }
+
+    public record PlayerFrame(UUID ship, Quaternionf orientation) {}
+
+    /** Keep powered-compartment ownership and its orientation from the same server sample. */
+    public static PlayerFrame playerFrame(Player player) {
         // Do not query Deep Air's static compartment caches from the render/client thread.
-        if (player.level().isClientSide() || api == null || failed) {
-            return false;
+        if (!(player.level() instanceof ServerLevel level) || !level.getServer().isSameThread()
+                || player.isPassenger() || api == null || failed) {
+            return null;
         }
         try {
             Object subLevel = api.locate.invoke(null, player);
             if (subLevel == null) {
-                return false;
+                return null;
             }
+            if (RagdollCompat.isRagdoll(subLevel)) return null;
+            Object pose = api.pose.invoke(subLevel);
             Vector3d position = new Vector3d(player.getX(), player.getY(), player.getZ());
-            api.inversePosition.invoke(api.pose.invoke(subLevel), position);
-            Object status = api.status.invoke(null, api.id.invoke(subLevel),
+            api.inversePosition.invoke(pose, position);
+            UUID ship = (UUID) api.id.invoke(subLevel);
+            Object status = api.status.invoke(null, ship,
                     position, player.level().getGameTime());
-            return (boolean) api.hasGravity.invoke(status);
+            return (boolean) api.hasGravity.invoke(status)
+                    ? new PlayerFrame(ship, CompartmentFrame.normalized(
+                            new Quaternionf((Quaterniondc) api.orientation.invoke(pose))))
+                    : null;
         } catch (ReflectiveOperationException | LinkageError error) {
             fail(error);
-            return false;
+            return null;
         }
     }
 
@@ -194,6 +216,6 @@ public final class DeepAirGravity {
     }
 
     private record Api(Method locate, Method pose, Method inversePosition,
-                        Method id, Method status, Method hasGravity) {}
+                        Method id, Method status, Method hasGravity, Method orientation) {}
     private record HostApi(Method container, Method all, Method removed, Method orientation) {}
 }

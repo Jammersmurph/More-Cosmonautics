@@ -22,7 +22,8 @@ class MapShipTooltipTest {
         assertTrue(text.contains("map_ship_distance"));
         // Inspect translation arguments directly; tests do not load client translations.
         assertEquals("2.0 min", contents(tooltip, "map_ship_eta").getArgs()[0]);
-        assertEquals("1000.0", contents(tooltip, "map_ship_compression").getArgs()[0]);
+        assertEquals(1, contents(tooltip, "native_clock").getArgs()[0]);
+        assertFalse(text.contains("compression"));
     }
 
     @Test
@@ -58,8 +59,7 @@ class MapShipTooltipTest {
         var velocity = new StarMapBody.Point(speed, 0, 0);
         var flight = new StarMapData.Flight(velocity, Map.of(TARGET,
                 new StarMapBody.Point(targetSpeed, 0, 0)), 1,
-                Optional.of(new CruiseBridge.Readout(speed / 1000, speed, 1000, "departure", "active", "", TARGET.toString())),
-                "active");
+                Optional.of(new CruiseBridge.Readout(speed, speed, "departure", TARGET.toString(), false, Double.NaN, 1)));
         return new StarMapData.Snapshot("sol", List.of(body), new StarMapBody.Point(0, 0, 0), velocity, flight);
     }
 

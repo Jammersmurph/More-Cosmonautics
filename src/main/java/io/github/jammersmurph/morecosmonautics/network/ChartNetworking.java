@@ -9,7 +9,7 @@ public final class ChartNetworking {
     private ChartNetworking() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("2");
+        var registrar = event.registrar("3");
         registrar.playToServer(HelmetTargetPayload.TYPE, HelmetTargetPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> {
                     if (context.player() instanceof ServerPlayer player

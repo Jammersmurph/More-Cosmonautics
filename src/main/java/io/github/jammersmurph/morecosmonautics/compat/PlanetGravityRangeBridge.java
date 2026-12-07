@@ -2,6 +2,7 @@ package io.github.jammersmurph.morecosmonautics.compat;
 
 import io.github.jammersmurph.morecosmonautics.MoreCosmonautics;
 import io.github.jammersmurph.morecosmonautics.movement.PlanetGravityRange;
+import io.github.jammersmurph.morecosmonautics.navigation.NavigationSettings;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -19,7 +20,7 @@ public final class PlanetGravityRangeBridge {
 
     public static Collection<?> candidates(Collection<?> nativeSources, Object coordinates,
             Object frame, Object universe) {
-        if (failed) return nativeSources;
+        if (!NavigationSettings.LIMIT_PLANETARY_GRAVITY_RANGE.get() || failed) return nativeSources;
         try {
             Api methods = api;
             if (methods == null) {
