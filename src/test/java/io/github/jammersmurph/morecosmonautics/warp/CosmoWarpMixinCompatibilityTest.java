@@ -54,6 +54,42 @@ class CosmoWarpMixinCompatibilityTest {
                 "The min=1 group will reject an unknown API instead of skipping both overrides");
     }
 
+    @Test
+    void betaDriveGatesMatchNativeMethodsWithoutChangingHyperDriveArrival() throws Exception {
+        try (var legacy = new ZipFile(Path.of(System.getProperty("cosmowarp.legacyJar")).toFile());
+             var beta = new ZipFile(Path.of(System.getProperty("cosmowarp.safeJar")).toFile())) {
+            for (String drive : List.of("HyperDrive", "CreativeDrive")) {
+                String targetPath = DRIVES + drive + "BlockEntity";
+                assertNull(legacy.getEntry(targetPath + ".class"), "Legacy must not load beta-only targets");
+                var target = read(beta.getInputStream(beta.getEntry(targetPath + ".class")));
+                var mixin = read(getClass().getClassLoader().getResourceAsStream(
+                        MIXINS + drive + "DepartureMixin.class"));
+                assertNotNull(annotation(mixin.visibleAnnotations, mixin.invisibleAnnotations,
+                        "Lorg/spongepowered/asm/mixin/Pseudo;"));
+                verifyRequiredHooksAndShadows(mixin, target);
+
+                var overrides = mixin.methods.stream()
+                        .map(method -> annotation(method.visibleAnnotations, method.invisibleAnnotations,
+                                INJECTION + "ModifyArg;"))
+                        .filter(java.util.Objects::nonNull).toList();
+                if (drive.equals("HyperDrive")) {
+                    assertTrue(overrides.isEmpty(), "Keep native hyperspace entry and exit coordinates");
+                } else {
+                    assertEquals(1, overrides.size());
+                    var override = overrides.getFirst();
+                    assertEquals(List.of("go"), value(override, "method"));
+                    assertEquals(2, value(override, "index"));
+                    var go = target.methods.stream().filter(method -> method.name.equals("go")).findFirst().orElseThrow();
+                    assertEquals(1, invocationCount(go, (String) value((AnnotationNode) value(override, "at"), "target")));
+                }
+
+                String resultType = drive.equals("HyperDrive") ? "JumpResult" : "GoResult";
+                var result = read(beta.getInputStream(beta.getEntry(targetPath + "$" + resultType + ".class")));
+                assertTrue(result.fields.stream().anyMatch(field -> field.name.equals("INVALID_DESTINATION")));
+            }
+        }
+    }
+
     private static int heightHookMatches(ClassNode mixin, ClassNode target, String entry) {
         int hooks = 0, matches = 0;
         for (var method : mixin.methods) {

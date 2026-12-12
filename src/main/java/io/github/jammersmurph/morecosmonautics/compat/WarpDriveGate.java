@@ -56,6 +56,14 @@ public final class WarpDriveGate {
         return Result.VALUE;
     }
 
+    public static Object rejectedHyperJump() {
+        return HyperResult.VALUE;
+    }
+
+    public static Object rejectedCreativeWarp() {
+        return CreativeResult.VALUE;
+    }
+
     public static void clear() {
         NOTIFIED.clear();
     }
@@ -63,15 +71,23 @@ public final class WarpDriveGate {
     private static final class Result {
         // CosmoWarp 1.1.0's NOT_SERVER is its generic "Warp failed" GUI result.
         // Resolve lazily so this optional mod is never loaded when absent.
-        private static final Object VALUE = resolve();
+        private static final Object VALUE = resolveResult("WarpDriveBlockEntity$WarpResult", "NOT_SERVER");
+    }
 
-        private static Object resolve() {
-            try {
-                return Class.forName("dev.waco0311.cosmowarp.block.entity.WarpDriveBlockEntity$WarpResult")
-                        .getField("NOT_SERVER").get(null);
-            } catch (ReflectiveOperationException error) {
-                throw new IllegalStateException("Unsupported CosmoWarp result API; refusing unsafe activation", error);
-            }
+    private static final class HyperResult {
+        private static final Object VALUE = resolveResult("HyperDriveBlockEntity$JumpResult", "INVALID_DESTINATION");
+    }
+
+    private static final class CreativeResult {
+        private static final Object VALUE = resolveResult("CreativeDriveBlockEntity$GoResult", "INVALID_DESTINATION");
+    }
+
+    private static Object resolveResult(String resultType, String constant) {
+        try {
+            return Class.forName("dev.waco0311.cosmowarp.block.entity." + resultType)
+                    .getField(constant).get(null);
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Unsupported CosmoWarp result API: " + resultType, error);
         }
     }
 }

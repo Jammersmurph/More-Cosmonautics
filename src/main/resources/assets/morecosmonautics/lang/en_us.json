@@ -19,6 +19,7 @@
   "message.morecosmonautics.jetpack_disabled": "The Cosmonautics jetpack is disabled by this server.",
   "message.morecosmonautics.warp.requires_space": "Warp requires deep space. Launch into space first; destinations can be anywhere.",
   "tooltip.morecosmonautics.warp.departure": "Activate in deep space. Destination unrestricted.",
+  "tooltip.morecosmonautics.warp.hyperspace_entry": "Enter hyperspace from deep space only. Exits are unaffected.",
   "menu.morecosmonautics.planet_chart": "Planetary Navigation Chart",
   "gui.morecosmonautics.chart.search": "Find planet",
   "gui.morecosmonautics.chart.no_planets": "No matching planets",

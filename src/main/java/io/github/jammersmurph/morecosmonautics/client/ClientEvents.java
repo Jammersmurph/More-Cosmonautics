@@ -113,10 +113,12 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void warpDepartureHint(ItemTooltipEvent event) {
         var item = BuiltInRegistries.ITEM.getKey(event.getItemStack().getItem());
-        if (item.getNamespace().equals("cosmowarp")
-                && (item.getPath().equals("warp_drive") || item.getPath().equals("test_drive"))) {
-            event.getToolTip().add(Component.translatable("tooltip.morecosmonautics.warp.departure")
-                    .withStyle(ChatFormatting.GRAY));
-        }
+        if (!item.getNamespace().equals("cosmowarp")) return;
+        String tooltip = switch (item.getPath()) {
+            case "warp_drive", "test_drive", "creative_drive" -> "tooltip.morecosmonautics.warp.departure";
+            case "hyper_drive" -> "tooltip.morecosmonautics.warp.hyperspace_entry";
+            default -> null;
+        };
+        if (tooltip != null) event.getToolTip().add(Component.translatable(tooltip).withStyle(ChatFormatting.GRAY));
     }
 }

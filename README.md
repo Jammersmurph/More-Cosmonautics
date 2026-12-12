@@ -587,8 +587,14 @@ retain the global `chartArrivalHeight` override; the new native wrapper and its
 rider recovery are not bypassed. Exactly one arrival hook must match each drive.
 Published 1.1.0 and 1.2.0-beta.1 bytecode is checked during tests without loading
 or bundling those mods. Later CosmoWarp versions are deliberately outside the
-declared supported range until checked. The beta's new Hyper/Creative Drives
-remain native; the existing two-drive rules are not extended to them.
+declared supported range until checked.
+
+In **1.2.0-beta.1**, the **Hyper Drive** can enter hyperspace only from deep
+space. Ships already in hyperspace can still use the native exit, with its
+normal safe-orbit and terrain-clearance logic. The **Creative Drive** remains
+creative-only and follows the direct-warp rules: depart from deep space and use
+the configured arrival height without changing saved points. Recipes, energy
+costs, and hyperspace coordinates are unchanged.
 Full client/server startup and warp gameplay with the patched build still need
 runtime verification.
 
