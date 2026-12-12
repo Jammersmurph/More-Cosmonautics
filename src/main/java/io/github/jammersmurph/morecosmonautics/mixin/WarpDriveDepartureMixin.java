@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Group;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -16,10 +17,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Pseudo
 @Mixin(targets = "dev.waco0311.cosmowarp.block.entity.WarpDriveBlockEntity", remap = false)
 public abstract class WarpDriveDepartureMixin {
+    // 1.1.0 invokes Sable directly; 1.2.0-beta.1 wraps it to retain native rider recovery.
+    // Optional individual targets, but exactly one must match: never silently lose the Y override.
+    @Group(name = "morecosmonautics$arrivalHeight", min = 1, max = 1)
     @ModifyArg(method = "executeWarp", at = @At(value = "INVOKE",
             target = "Ldev/egg/SubLevelWarper;WarpSubLevel(Ldev/ryanhcode/sable/sublevel/ServerSubLevel;Lnet/minecraft/world/level/Level;Lorg/joml/Vector3d;)I"),
-            index = 2)
+            index = 2, require = 0, expect = 0)
     private Vector3d morecosmonautics$globalArrivalHeight(Vector3d destination) {
+        return WarpArrival.destination(destination);
+    }
+
+    @Group(name = "morecosmonautics$arrivalHeight", min = 1, max = 1)
+    @ModifyArg(method = "executeWarp", at = @At(value = "INVOKE",
+            target = "Ldev/waco0311/cosmowarp/util/SafeWarp;warp(Ldev/ryanhcode/sable/sublevel/ServerSubLevel;Lnet/minecraft/server/level/ServerLevel;Lorg/joml/Vector3d;)V"),
+            index = 2, require = 0, expect = 0)
+    private Vector3d morecosmonautics$safeWarpArrivalHeight(Vector3d destination) {
         return WarpArrival.destination(destination);
     }
 

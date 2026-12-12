@@ -528,6 +528,18 @@ only. These implementations, options and their physics-specific tests are remove
 
 ## Global CosmoWarp arrival height
 
+- Regression for the 0.6.1 compatibility fix: start a dedicated server and client
+  with CosmoWarp 1.2.0-beta.1; verify no `WarpDriveDepartureMixin` or
+  `TestDriveDepartureMixin` injection failure. Repeat with 1.1.0 and without the
+  optional mod. The automated published-JAR bytecode checks are not startup tests.
+- On both versions test Warp Drive GUI/ComputerCraft charging, surface rejection
+  before FE consumption, and departure recheck after a charged ship changes
+  dimensions. Repeat Test Drive arming/fire cancellation and a valid short jump.
+- With beta.1, confirm `SafeWarp` still executes native rider recovery. Check
+  seated passengers, existing crystal/card point data, destination dimension/XZ,
+  costs and effect cleanup. Do not claim full warp regression coverage from the
+  arrival math tests. New Hyper/Creative Drives must remain native.
+
 - From deep space, warp to old and newly registered surface points at different Y
   values. Every actual destination uses server `chartArrivalHeight` (default 1000),
   preserving native X/Z and dimension. Repeat GUI, ComputerCraft and crystal/card use.

@@ -24,7 +24,15 @@ repositories {
     }
 }
 
+// Inspect published optional-mod bytecode in CI without loading or redistributing its implementation.
+configurations {
+    cosmoWarpLegacy { canBeConsumed = false; transitive = false }
+    cosmoWarpSafe { canBeConsumed = false; transitive = false }
+}
+
 dependencies {
+    cosmoWarpLegacy 'maven.modrinth:hS575ieU:Kp77Auro'
+    cosmoWarpSafe 'maven.modrinth:hS575ieU:f8pY6pG0'
     // Public integration APIs only; never bundle the upstream mods.
     compileOnly('maven.modrinth:LNytGWDc:UjX6dr61') { transitive = false }
     compileOnly('net.createmod.ponder:ponder-neoforge:1.0.82+mc1.21.1') { transitive = false }
@@ -43,6 +51,11 @@ tasks.named('test', Test) {
     dependsOn 'worldsDatapack'
     systemProperty 'worldsDatapack', layout.buildDirectory.file(
             'datapacks/more-cosmonautics-expedition-worlds-1.0.0.zip').get().asFile.absolutePath
+    inputs.files(configurations.cosmoWarpLegacy, configurations.cosmoWarpSafe)
+    doFirst {
+        systemProperty 'cosmowarp.legacyJar', configurations.cosmoWarpLegacy.singleFile.absolutePath
+        systemProperty 'cosmowarp.safeJar', configurations.cosmoWarpSafe.singleFile.absolutePath
+    }
 }
 
 tasks.register('worldsDatapack', Exec) {

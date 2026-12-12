@@ -566,8 +566,8 @@ fluids, energy or machine settings. On existing saves, ship kinetics referencing
 an unallocated Sable plot are reset before joining that abandoned network.
 Back up affected saves before testing recovery; gameplay verification is pending.
 
-With **Cosmonautics: Warp Drive 1.1.0**, the Warp Drive (including ComputerCraft
-activation) and short-range Test Drive can only depart from
+With **Cosmonautics: Warp Drive 1.1.0 or 1.2.0-beta.1**, the Warp Drive
+(including ComputerCraft activation) and short-range Test Drive can only depart from
 `rocketnautics:deep_space`.
 
 **Destinations are unrestricted**, including Earth's surface, other planets, and
@@ -580,6 +580,17 @@ Rejected out-of-space activation does not consume FE. Existing charge costs,
 valid-destination and ship requirements remain the upstream mod's responsibility.
 The addon does not globally intercept teleportation or block normal planetary
 transitions. The UI includes a departure-only tooltip and a message on rejection.
+
+Version **0.6.1** fixes startup with CosmoWarp **1.2.0-beta.1**: its Warp/Test
+Drives now call `SafeWarp.warp` instead of Sable directly. Both call layouts
+retain the global `chartArrivalHeight` override; the new native wrapper and its
+rider recovery are not bypassed. Exactly one arrival hook must match each drive.
+Published 1.1.0 and 1.2.0-beta.1 bytecode is checked during tests without loading
+or bundling those mods. Later CosmoWarp versions are deliberately outside the
+declared supported range until checked. The beta's new Hyper/Creative Drives
+remain native; the existing two-drive rules are not extended to them.
+Full client/server startup and warp gameplay with the patched build still need
+runtime verification.
 
 ## Expedition worlds datapack
 
