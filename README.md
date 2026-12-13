@@ -135,35 +135,20 @@ generators' energy/redstone status. The diagnostic is read-only.
 The reference instance uses Create Propulsion 2.0 with
 `useAtmosphericPressure=false`, `maxPropulsionSpeed=0.0`, and `propulsionDrag=0.0`.
 Its thrusters already have no atmospheric penalty, configured propulsion speed
-cap, or extra propulsion drag in space. Engine impulse strength remains native;
-the optional responsive-engine handoff below changes when accepted translation
-reaches orbit. No global Propulsion config is changed.
+cap, or extra propulsion drag in space. Engine impulse strength and engine-to-orbit
+handoff remain native. No global Propulsion config is changed.
 This is not a claim that differently sized/fueled
 Cosmonautics and Propulsion engines have identical numerical thrust; ship acceleration
 and orbital behavior still need an in-game comparison.
-
-### Immediate magnetic stabilization (opt in)
-
-In the server's `config/morecosmonautics-common.toml`:
-
-```toml
-magneticStabilizersHaltRotation = false
-```
-
-Set this to `true` to make **powered Cosmonautics magnetic stabilizers cancel
-ship rotation immediately** on their physics update instead of capped damping.
-It is live-toggleable and applies in every dimension. The default `false` keeps
-native behavior. Unpowered stabilizers remain inactive. This stops spin only:
-linear velocity, orbital drift and orientation are not changed or locked.
-Other engines/controls remain native; later torque can rotate the ship again
-when stabilization is off. Gameplay verification is still pending.
 
 ### Native travel and retained navigation
 
 Cosmonautics owns orbital motion, ship engine impulses, predictions and clocks.
 Distance compression, off-course braking, orbital-height caps, thrust boosts and
-their configuration options have been removed. Existing ships are not relocated,
-and old option values no longer affect travel.
+their configuration options have been removed. The responsive-engine experiment,
+emergency-brake command, and instant-rotation stabilizer override are also removed
+in 0.6.2. **Only the explicitly powered Orbital Brake block changes ship travel.**
+Existing ships are not relocated, and old option values no longer affect travel.
 
 Use native `/rn timescale <integer>` or `/rn timescale reset` to control the
 current shared instance's orbital clock. The addon never sets that clock.
@@ -183,25 +168,6 @@ current shared instance's orbital clock. The addon never sets that clock.
 
 Useful config files remain: floor anchoring, chart arrival height, optional jetpack
 restriction, reentry protection and client settings are not removed.
-
-### Responsive engines and emergency brake (experimental)
-
-Native Cosmonautics can leave orbital velocity unchanged while a ship is in the
-central region of its deep-space sublevel. `responsiveShipEngines` (default `true`,
-server config) transfers the **accepted** translation from ship-engine impulses to
-Cosmonautics' native orbital queue immediately for the eligible loaded spacecraft.
-It applies only in `rocketnautics:deep_space`, at native 1x clock, outside
-protected body regions, and when the loaded instance has one known spacecraft and
-no course/ship ownership conflict. It never scales thrust, fuel, torque, RCS or
-player equipment, and it does not add compression or automatic steering.
-
-`enableEmergencyOrbitBrake` (default `true`, server config) enables the operator
-command `/morecosmonautics brake`. The command is explicit assistance, not normal
-physics: it queues a server-side cancellation of departure-relative orbital drift
-and local ship translation for the ship you are aboard, preserving inherited
-planetary motion, position/date, spin, clocks and course. It refuses when the same
-safety conditions are not met (shared/unloaded/near-body ship, non-1x clock, not
-aboard, or missing snapshot). Engines can accelerate again after braking.
 
 ### Orbital Brake block
 
@@ -237,19 +203,34 @@ strongest signal, not a sum:
 - **15:** immediate cancellation of travel on the next server update.
 
 While powered it continues braking; releasing it never restores previous speed.
-Multiple brake blocks on one ship use the strongest input rather than stacking.
+Multiple brake blocks in one instance use the strongest input rather than stacking.
 Right-click empty-handed for input/status. It is in the Redstone creative tab.
 On surfaces it brakes only its host ship's local translation. In deep space it
-also brakes departure-relative orbital drift, preserving inherited planetary
-motion, position/date, rotation, course and clock. Unlike the operator command,
-the block does not require a course, native 1x clock, body clearance, or FE.
-**Shared/unknown spacecraft in the same native orbit prevent orbital braking**;
-only the host's local translation is then braked, with that limitation shown
-in its status. No other ship's motion is changed.
+brakes **the entire native instance's orbital motion and every loaded sublevel's
+translation**. A signal of 15 holds that instance stationary in its native
+orbital frame, including under gravity, without changing its timescale or date.
+There is no course, alignment, native-1x, near-body, departure-reference, crew,
+or exclusivity gate. **Other ships sharing that orbital instance are braked too.**
+Signals 1–14 damp motion rather than locking it; gravity can still act.
 
 This is explicit nonphysical assistance, not an autopilot or an orientation lock.
-Gravity and engine torque remain native. Runtime wireless reception, ship
+The native Keplerian representation cannot encode exactly zero angular momentum.
+A brake-specific Cartesian/radial adapter represents a full stop without a fake
+sideways velocity. Once released, gravity resumes from that stopped state; old
+speed is never restored. Normal nonradial orbits retain native propagation.
+Rotation and engine torque are unchanged. Runtime wireless reception, ship
 braking, transitions and dedicated-server startup still need gameplay testing.
+
+### Sputnik control persistence
+
+The deferred-control fix from the supplied **Sputnik Persistence Fix
+0.1.0-alpha.1** is integrated (CreateVC, MIT; notice included in the JAR).
+Sputnik node controls created after NBT loading recover their saved settings
+instead of keeping defaults. Uncreated controls survive an early save, and item
+controls wait for registry access before restoration. The built-in patch yields
+if the standalone `sputnik_persistence_fix` mod is also installed.
+This does not bundle upstream Cosmonautics/WebsNodeLib code or rewrite node saves.
+Gameplay persistence checks on the new Cosmonautics version remain pending.
 
 ### Limited planetary gravity range
 

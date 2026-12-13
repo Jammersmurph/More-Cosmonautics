@@ -14,9 +14,9 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Executable optional-API fixtures; no local Sable/Cosmonautics JAR is required. */
-class ShipBrakeBridgeTest {
+class OrbitalBrakeBridgeTest {
     @Test
-    void fullBlockBrakePreservesPlanetaryMotionPositionClockAndSpinEvenNearBodies() throws Exception {
+    void fullBlockBrakeStopsAllFrameVelocityWithoutChangingPositionClockOrSpin() throws Exception {
         withApi(() -> {
             var position = new Position();
             position.location = new V(13_000, 0, 0); // Protected envelope; explicit block assistance is allowed.
@@ -25,8 +25,9 @@ class ShipBrakeBridgeTest {
             var instance = new Instance();
             var ship = new Ship();
             var spin = new Vector3d(ship.handle.spin);
-            ShipMotionBridge.brakeBlock(instance, position, ship, 15);
-            assertEquals(new V(25, 10, -5), position.motion); // Inherited departure-body velocity.
+            OrbitalBrakeBridge.brakeOrbit(instance, position, 15);
+            OrbitalBrakeBridge.brakeLocalBlock(ship, 15);
+            assertEquals(new V(0, 0, 0), position.motion);
             assertEquals(new V(13_000, 0, 0), position.location);
             assertEquals(-20, position.clock);
             assertEquals("test:target", position.state.courseTarget);
@@ -38,16 +39,19 @@ class ShipBrakeBridgeTest {
     }
 
     @Test
-    void analogBrakeRetainsSomeCruiseAndLocalMotionWithoutScalingInheritedMotion() throws Exception {
+    void analogBrakeDampsEveryVelocityAxisWithoutAnyNavigationReference() throws Exception {
         withApi(() -> {
             var position = new Position();
             var ship = new Ship();
             var before = new Vector3d(ship.handle.linear);
             double kept = BrakeRules.retention(7, BrakeRules.TICK_SECONDS);
-            ShipMotionBridge.brakeBlock(new Instance(), position, ship, 7);
-            assertEquals(25 + 100 * kept, position.motion.x(), 1e-10);
-            assertEquals(10, position.motion.y());
-            assertEquals(-5, position.motion.z());
+            position.state.universe = null;
+            position.state.failed = true;
+            OrbitalBrakeBridge.brakeOrbit(new Instance(), position, 7);
+            OrbitalBrakeBridge.brakeLocalBlock(ship, 7);
+            assertEquals(125 * kept, position.motion.x(), 1e-10);
+            assertEquals(10 * kept, position.motion.y(), 1e-10);
+            assertEquals(-5 * kept, position.motion.z(), 1e-10);
             assertTrue(new Vector3d(before).mul(kept).distance(ship.handle.linear) < 1e-10);
         });
     }
@@ -61,7 +65,7 @@ class ShipBrakeBridgeTest {
             var ship = new Ship();
             var before = new Vector3d(ship.handle.linear);
             assertThrows(ReflectiveOperationException.class,
-                    () -> ShipMotionBridge.brakeBlock(instance, position, ship, 15));
+                    () -> OrbitalBrakeBridge.brakeOrbit(instance, position, 15));
             assertEquals(new V(125, 10, -5), position.motion);
             assertEquals(before, ship.handle.linear);
             assertEquals(0, instance.syncs);
@@ -75,9 +79,9 @@ class ShipBrakeBridgeTest {
             var own = new Ship();
             var other = new Ship();
             var otherMotion = new Vector3d(other.handle.linear);
-            ShipMotionBridge.brakeLocalBlock(own, 0);
+            OrbitalBrakeBridge.brakeLocalBlock(own, 0);
             assertEquals(0, own.handle.writes);
-            ShipMotionBridge.brakeLocalBlock(own, 15);
+            OrbitalBrakeBridge.brakeLocalBlock(own, 15);
             assertEquals(new Vector3d(), own.handle.linear);
             assertEquals(otherMotion, other.handle.linear);
             assertEquals(0, other.handle.writes);
@@ -87,7 +91,7 @@ class ShipBrakeBridgeTest {
 
     private static void withApi(CruiseBridgeTest.Check check) throws Exception {
         CruiseBridgeTest.withApi(() -> {
-            var field = ShipMotionBridge.class.getDeclaredField("api");
+            var field = OrbitalBrakeBridge.class.getDeclaredField("api");
             field.setAccessible(true);
             Object previous = field.get(null);
             Map<String, Object> values = new HashMap<>();
@@ -110,6 +114,7 @@ class ShipBrakeBridgeTest {
             values.put("sync", Instance.class.getMethod("sync"));
             values.put("manager", Instance.class.getMethod("manager"));
             values.put("dirty", Manager.class.getMethod("dirty"));
+            values.put("universe", Manager.class.getMethod("universe"));
             var components = field.getType().getRecordComponents();
             Object[] args = new Object[components.length];
             for (int i = 0; i < args.length; i++) args[i] = values.get(components[i].getName());
@@ -160,5 +165,6 @@ class ShipBrakeBridgeTest {
     public static class Manager {
         int dirty;
         public void dirty() { dirty++; }
+        public Universe universe() { return new Universe(); }
     }
 }

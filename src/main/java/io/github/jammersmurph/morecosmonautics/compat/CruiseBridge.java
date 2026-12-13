@@ -6,6 +6,7 @@ import io.github.jammersmurph.morecosmonautics.movement.CruiseState;
 import io.github.jammersmurph.morecosmonautics.movement.PlanetGravityRange;
 import io.github.jammersmurph.morecosmonautics.navigation.CruiseCourse;
 import io.github.jammersmurph.morecosmonautics.navigation.NavigationMath.Vector;
+import io.github.jammersmurph.morecosmonautics.navigation.NavigationReadout;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.Collection;
@@ -125,36 +126,6 @@ public final class CruiseBridge {
         return state.courseConflict ? "" : state.courseTarget;
     }
 
-    /** Read-only eligibility; the optional engine/brake bridge owns any explicitly authorized motion changes. */
-    public static boolean outsideProtectedRegionsAtNativeClock(Object position) {
-        return motionAssistanceBlocker(position).isEmpty();
-    }
-
-    /** Empty means eligible; failures identify the actual guard instead of guessing from a missing snapshot. */
-    public static String motionAssistanceBlocker(Object position) {
-        CruiseState state = state(position);
-        if (state.universe == null) return "native universe data unavailable";
-        if (state.failed) return "navigation bridge failed; check the log";
-        if (state.courseConflict) return "ship course ownership is conflicting or unknown";
-        try {
-            resolve();
-            int clock = (int) api.timescale.invoke(position);
-            if (clock != 1) return "native clock is " + clock + "x; requires 1x";
-            Object date = api.time.invoke(position), frame = api.frame.invoke(position);
-            Vector here = vector(api.pvPosition.invoke(pv(position, date)));
-            if (!here.finite()) return "native orbital position is non-finite";
-            for (Object body : planets(state.universe)) {
-                double gap = protectedGap(body, date, frame, here);
-                String name = (String) api.treeName.invoke(api.planetTree.invoke(body));
-                if (Double.isNaN(gap)) return "invalid protection geometry for " + name;
-                if (gap <= 0) return "inside the protected body envelope of " + name;
-            }
-            return "";
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
-            return "native safety query failed: " + error.getClass().getSimpleName();
-        }
-    }
-
     /** Retain the existing arrival-completion envelope, without changing native transition geometry. */
     public static boolean hasArrived(Object position, String targetId) {
         CruiseState state = state(position);
@@ -177,6 +148,23 @@ public final class CruiseBridge {
                 + " | Navigation reference: " + (state.anchor.isEmpty() ? "unresolved" : state.anchor)
                 + " | Ship course: " + (state.courseConflict ? "conflicting/unknown ships"
                         : state.courseTarget.isEmpty() ? "none" : state.courseTarget);
+    }
+
+    /** Server-side measurement of the plotted target; independent of camera and departure reference. */
+    static Optional<NavigationReadout.Motion> targetMotion(Object position) throws ReflectiveOperationException {
+        CruiseState state = state(position);
+        if (state.universe == null || state.courseConflict || state.courseTarget.isEmpty()) return Optional.empty();
+        resolve();
+        Object target = bodyForDimension(state.universe, state.courseTarget);
+        if (target == null) return Optional.empty();
+        Object frame = api.frame.invoke(position), date = api.time.invoke(position);
+        Object ship = pv(position, date);
+        Object body = api.planetPv.invoke(target, date, frame);
+        Vector bearing = vector(api.pvPosition.invoke(body)).subtract(vector(api.pvPosition.invoke(ship)));
+        Vector velocity = vector(api.velocity.invoke(ship)), targetVelocity = vector(api.velocity.invoke(body));
+        return NavigationReadout.measure(
+                bearing.x(), bearing.y(), bearing.z(), velocity.x(), velocity.y(), velocity.z(),
+                targetVelocity.x(), targetVelocity.y(), targetVelocity.z(), (int) api.timescale.invoke(position));
     }
 
     public static void save(Object instance, CompoundTag tag) {

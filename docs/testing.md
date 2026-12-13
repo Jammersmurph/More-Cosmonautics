@@ -62,18 +62,13 @@ The initial automated checks validate the math and build. Gameplay results must
 be recorded separately after singleplayer testing; do not call an untested
 integration verified merely because its JAR builds or the menu opens.
 
-## Opt-in immediate magnetic stabilization
+## Retired ship-motion experiments (0.6.2)
 
-- Default server `magneticStabilizersHaltRotation=false`: verify native gradual
-  damping and the native small-spin stop. An unpowered stabilizer must do nothing.
-- Live-toggle true in `morecosmonautics-common.toml`, then power a stabilizer on
-  a spinning ship. All three angular velocity components must stop on its physics
-  update, without changing translation, orbital velocity or snapping orientation.
-- Test an off-center load, multiple stabilizers, low/high spin, and surface and
-  deep-space ships. Power off or toggle false: no angular lock or restoration of
-  previous spin; native thrust/torque and controls remain available.
-- Client config must not override the server. Build/math tests are not an in-game
-  verification of the runtime hook.
+- Verify the engine-to-orbit handoff, `/morecosmonautics brake` command and
+  immediate-spin stabilizer override are absent. Old config values must have no
+  effect. Cosmonautics/Propulsion thrust, fuel, torque and orbital handoff are
+  entirely native. Navigation courses and personal HUD targets remain read-only
+  guides. Floor anchoring/artificial gravity are unchanged.
 
 ## 0.3.0: gravity without oxygen
 
@@ -251,30 +246,6 @@ prove rendered camera, hitbox or third-party network integration correctness.
   Rates assume 20 TPS, refer to the instance orbit rather than local ship speed,
   and must not be presented as a collision-safe ETA.
 
-## Responsive engines and explicit emergency brake (experimental)
-
-- In a disposable singleplayer world, use an isolated loaded ship in deep space,
-  clear of protected bodies, with native `/rn timescale 1`. With server
-  `responsiveShipEngines=true`, burn forward and then opposite using Cosmonautics
-  engines and Create Propulsion separately. Record local and orbital velocity;
-  CRUISE and the native magenta velocity marker should respond to accepted thrust
-  without waiting for the local space-box boundary. Repeat with no plotted course.
-- Compare fuel, throttle, freeze behavior, thrust caps and off-center torque with
-  the option false. No multiplied impulse, duplicate translation or lost torque.
-  RCS, jetpacks, leg thrusters, players and atmospheric flight remain native.
-- Live-toggle the option false/true. Check native timescales 0, 20 and negative:
-  assistance must yield without resetting the clock. Near-body flight must yield.
-- While standing aboard or seated, run operator `/morecosmonautics brake`.
-  Confirm departure-relative CRUISE and local translation stop on the next update,
-  but inherited planetary motion, spin, position/date, course and clock remain.
-  The brake costs no fuel and is not automatic; later thrust must work normally.
-- Refuse the brake on the surface, near bodies, with a non-1 clock, off-ship,
-  while spectating, or with `enableEmergencyOrbitBrake=false`. Recheck ownership
-  if the player dismounts or changes ship before execution.
-- Two spacecraft sharing an instance, unknown unloaded ships, and conflicting
-  courses must prevent both assists. Known ragdoll bodies are not spacecraft.
-- Build/unit-test success does not verify these runtime mixins or gameplay.
-
 ## Orbital Brake block
 
 - With server `enableOrbitalBrakeRecipe=true` (default), verify normal crafting.
@@ -298,14 +269,30 @@ prove rendered camera, hitbox or third-party network integration correctness.
   source falls back to the remaining live source. Multiple blocks do not stack.
 - Test surface and deep-space travel, near-body regions and native clocks 0, 1,
   20, negative: block operation must not reset clocks, reposition ships, change
-  native boundary heights, or remove inherited planetary velocity.
-- Two spacecraft in one orbital instance: orbital changes must be withheld,
-  but the block can brake its own local rigid body only. Check unloaded unknown
-  ships, ragdoll passengers, split ships and changed hosts. Never brake another
-  ship. Empty-hand right-click must expose the shared-instance limitation.
+  native boundary heights. No native-1x or near-body veto.
+- Two spacecraft in one orbital instance: either powered brake now stops the
+  shared orbit AND all loaded sublevel translation. Verify both ships stop, that
+  other native instances remain untouched, and that conflicting/absent courses
+  and unknown unloaded occupants do not veto braking.
+- At 15, orbital frame velocity and local translation must remain zero under
+  gravity while the date advances. Check client predictions, frame transitions,
+  save/reload and disconnect/reconnect. Release must start from zero, never
+  restore old momentum; native gravity/thrust can accelerate again.
 - Remove/unload/disassemble/warp the brake ship: no stale powered controller may
   keep braking a previous host. Test dedicated-server startup and top frequency
   editing/rendering separately. Automated tests do not establish these results.
+
+## Bundled Sputnik control persistence
+
+- On Cosmonautics 26.12.310, set non-default Sputnik node controls (text/Lua,
+  sliders, toggles, frequency item slots). Save/reload the world and reopen the
+  graph. Late-created controls must restore their actual saved values.
+- Save before all controls exist, unload/reload and evaluate again: the pending
+  tail must survive. Once restored, editing a control must not be overwritten by
+  subsequent evaluations. Item controls wait for registry access.
+- Repeat on a dedicated server and with the standalone Sputnik Persistence Fix
+  installed: the built-in mixin must yield rather than applying the same patch
+  twice. Existing node graph data and wiring must remain unchanged.
 
 ## Experimental hyperspace sky (default off)
 

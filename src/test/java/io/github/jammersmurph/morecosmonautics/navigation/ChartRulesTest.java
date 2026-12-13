@@ -65,9 +65,9 @@ class ChartRulesTest {
         }
         assertEquals(false, NavigationSettings.DISABLE_JETPACK.getDefault());
         assertTrue(NavigationSettings.LIMIT_PLANETARY_GRAVITY_RANGE.getDefault());
-        assertTrue(NavigationSettings.RESPONSIVE_SHIP_ENGINES.getDefault());
-        assertTrue(NavigationSettings.EMERGENCY_ORBIT_BRAKE.getDefault());
+        assertNull(NavigationSettings.SPEC.getValues().get("responsiveShipEngines"));
+        assertNull(NavigationSettings.SPEC.getValues().get("enableEmergencyOrbitBrake"));
         assertTrue(NavigationSettings.ENABLE_ORBITAL_BRAKE_RECIPE.getDefault());
-        assertEquals(6, NavigationSettings.SPEC.getValues().size());
+        assertEquals(4, NavigationSettings.SPEC.getValues().size());
     }
 }

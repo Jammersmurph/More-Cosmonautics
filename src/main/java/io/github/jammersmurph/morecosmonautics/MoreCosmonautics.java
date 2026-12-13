@@ -53,9 +53,7 @@ public final class MoreCosmonautics {
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, OrbitalBrakeRecipeGate::datapackSync);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, JetpackGate::attributes);
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> {
-            io.github.jammersmurph.morecosmonautics.compat.ShipMotionBridge.clear();
             io.github.jammersmurph.morecosmonautics.brake.OrbitalBrakeController.clear();
-            io.github.jammersmurph.morecosmonautics.compat.EngineOrbitHandoff.clear();
             GravityCompartmentScanner.clear();
             ViewNetworking.clear();
             WarpDriveGate.clear();

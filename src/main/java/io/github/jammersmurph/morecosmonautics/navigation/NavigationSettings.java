@@ -8,8 +8,6 @@ public final class NavigationSettings {
     public static final ModConfigSpec.IntValue CHART_ARRIVAL_HEIGHT;
     public static final ModConfigSpec.BooleanValue DISABLE_JETPACK;
     public static final ModConfigSpec.BooleanValue LIMIT_PLANETARY_GRAVITY_RANGE;
-    public static final ModConfigSpec.BooleanValue RESPONSIVE_SHIP_ENGINES;
-    public static final ModConfigSpec.BooleanValue EMERGENCY_ORBIT_BRAKE;
     public static final ModConfigSpec.BooleanValue ENABLE_ORBITAL_BRAKE_RECIPE;
 
     static {
@@ -20,18 +18,6 @@ public final class NavigationSettings {
                 "Keeps its Creative entry, registration, existing stacks, placed blocks and functionality unchanged.",
                 "True retains the normal recipe. Server-authoritative; restart the world/server after changing.")
                 .worldRestart().define("enableOrbitalBrakeRecipe", true);
-        RESPONSIVE_SHIP_ENGINES = builder.comment(
-                "EXPERIMENTAL: transfer accepted ship-engine translation to the native orbital queue immediately.",
-                "Deep space, native 1x clock, outside protected body regions, and one loaded spacecraft only.",
-                "Preserves thrust/fuel/torque and leaves RCS/player equipment native. No course or compression required.",
-                "Live server option. False restores native boundary-gated engine-to-orbit handling.")
-                .define("responsiveShipEngines", true);
-        EMERGENCY_ORBIT_BRAKE = builder.comment(
-                "Allow operator /morecosmonautics brake to stop the aboard ship's departure-relative orbital drift.",
-                "Explicit emergency assistance, not normal physics: no fuel charge. Engines can accelerate again.",
-                "Requires an exclusive loaded spacecraft in deep space, native 1x clock and clear of protected bodies.",
-                "Preserves inherited planetary motion, position/date, angular motion, courses and clocks.")
-                .define("enableEmergencyOrbitBrake", true);
         LIMIT_PLANETARY_GRAVITY_RANGE = builder.comment(
                 "Limit landable planet/moon orbital gravity to 10,000 metres beyond the native reentry shell.",
                 "True preserves the addon's shortened range; false restores native Cosmonautics source selection.",

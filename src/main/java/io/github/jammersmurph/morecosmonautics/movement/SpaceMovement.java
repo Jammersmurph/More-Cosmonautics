@@ -97,12 +97,6 @@ public final class SpaceMovement {
 
     public static void registerCommands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("morecosmonautics")
-                .then(Commands.literal("brake").requires(source -> source.hasPermission(2)).executes(context -> {
-                    var player = context.getSource().getPlayerOrException();
-                    String result = io.github.jammersmurph.morecosmonautics.compat.ShipMotionBridge.requestBrake(player);
-                    context.getSource().sendSuccess(() -> Component.literal(result), false);
-                    return 1;
-                }))
                 .then(Commands.literal("flooranchor").requires(source -> source.hasPermission(2))
                         .executes(context -> {
                             context.getSource().sendSuccess(() -> Component.literal(

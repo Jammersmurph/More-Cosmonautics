@@ -14,21 +14,28 @@ class NativeTravelRetirementTest {
     void retiredPhysicsImplementationsAndMixinRegistrationsStayAbsent() throws Exception {
         for (String name : List.of("CruiseMetric", "OffCourseBrake", "OrbitalHeightBand",
                 "ShipThrustRules", "EngineImpulseTransfer", "EngineImpulseBatch",
-                "TravelTimeControl", "TravelTimeScale", "TravelTimeState")) {
+                "TravelTimeControl", "TravelTimeScale", "TravelTimeState",
+                "EngineOrbitLedger", "EngineOrbitTransfer", "ShipMotionRules")) {
             assertFalse(Files.exists(ROOT.resolve("movement/" + name + ".java")), name);
         }
-        for (String name : List.of("CruiseEngineHandoff", "ShipThrustBoost", "TravelTimeBridge")) {
+        for (String name : List.of("CruiseEngineHandoff", "ShipThrustBoost", "TravelTimeBridge",
+                "EngineOrbitHandoff", "ShipMotionBridge", "MagneticStabilizerBridge")) {
             assertFalse(Files.exists(ROOT.resolve("compat/" + name + ".java")), name);
         }
         String mixins = Files.readString(Path.of("src/main/resources/morecosmonautics.mixins.json"));
         for (String name : List.of("DeepSpaceInstanceTravelMixin", "DeepSpacePositionTimeMixin",
                 "CosmonauticsShipThrustMixin", "CosmonauticsBoosterThrustMixin",
-                "PropulsionShipThrustMixin", "CruiseEngineForceTotalMixin")) {
+                "PropulsionShipThrustMixin", "CruiseEngineForceTotalMixin", "CosmonauticsEngineOrbitMixin",
+                "CosmonauticsBoosterOrbitMixin", "PropulsionEngineOrbitMixin", "EngineOrbitForceTotalMixin",
+                "MagneticStabilizerMixin")) {
             assertFalse(Files.exists(ROOT.resolve("mixin/" + name + ".java")), name);
             assertFalse(mixins.contains(name), name);
         }
         assertTrue(mixins.contains("DeepSpaceNavigationMixin"));
         assertTrue(mixins.contains("CompartmentFloorContactMixin"));
+        assertTrue(mixins.contains("BrakeStoppedOrbitMixin"));
+        String commands = Files.readString(ROOT.resolve("movement/SpaceMovement.java"));
+        assertFalse(commands.contains("Commands.literal(\"brake\")"));
     }
 
     @Test

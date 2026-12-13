@@ -1,9 +1,8 @@
 package io.github.jammersmurph.morecosmonautics.brake;
 
 import io.github.jammersmurph.morecosmonautics.MoreCosmonautics;
-import io.github.jammersmurph.morecosmonautics.compat.RagdollCompat;
 import io.github.jammersmurph.morecosmonautics.compat.ShipCruiseBridge;
-import io.github.jammersmurph.morecosmonautics.compat.ShipMotionBridge;
+import io.github.jammersmurph.morecosmonautics.compat.OrbitalBrakeBridge;
 import io.github.jammersmurph.morecosmonautics.movement.SpaceRules;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -52,7 +51,7 @@ public final class OrbitalBrakeController {
             if (power == 0) { block.status("Released"); continue; }
             try {
                 Object ship = ShipCruiseBridge.containingShip(block);
-                if (ship == null || RagdollCompat.isRagdoll(ship)) {
+                if (ship == null) {
                     block.status("Not mounted on a loaded spacecraft");
                     continue;
                 }
@@ -66,31 +65,35 @@ public final class OrbitalBrakeController {
     }
 
     /** After native queued engine deltas and before propagation, independently of manual clock/course/body range. */
-    public static void applyInInstance(Object instance, Object position, MinecraftServer server,
-            List<Object> loadedShips, boolean exclusive) {
+    public static void applyInInstance(Object instance, MinecraftServer server) {
         Map<Object, Controls> controls = gather(server, true);
-        for (Object ship : loadedShips) {
-            Controls entry = controls.get(ship);
-            if (entry == null) continue;
-            try {
-                if (exclusive) {
-                    ShipMotionBridge.brakeBlock(instance, position, ship, entry.power);
-                    entry.status(entry.power == 15 ? "Full stop (own ship)" : "Gradual braking (own ship)");
-                } else {
-                    ShipMotionBridge.brakeLocalBlock(ship, entry.power);
-                    entry.status("Local braking only: shared/unknown orbit; orbital braking withheld to protect other ships");
-                }
-            } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
-                entry.status("Brake unavailable: " + error.getClass().getSimpleName() + "; check log");
-                warn(error);
+        try {
+            List<Object> loadedShips = OrbitalBrakeBridge.loaded(instance, server);
+            int power = 0;
+            for (Object ship : loadedShips) {
+                Controls entry = controls.get(ship);
+                if (entry != null) power = BrakeRules.signal(power, entry.power);
             }
+            Object position = instance.getClass().getMethod("getPosition").invoke(instance);
+            OrbitalBrakeBridge.brakeOrbit(instance, position, power);
+            if (power == 0) return;
+            for (Object ship : loadedShips) {
+                try { OrbitalBrakeBridge.brakeLocalBlock(ship, power); }
+                catch (ReflectiveOperationException | RuntimeException | LinkageError error) { warn(error); }
+                Controls entry = controls.get(ship);
+                if (entry != null) entry.status(power == 15 ? "Full stop (entire shared instance)"
+                        : "Gradual braking (entire shared instance)");
+            }
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
+            controls.values().forEach(entry -> entry.status("Brake error; check log"));
+            warn(error);
         }
     }
 
     public static void onServerTick(ServerTickEvent.Post event) {
         for (var entry : gather(event.getServer(), false).entrySet()) {
             try {
-                ShipMotionBridge.brakeLocalBlock(entry.getKey(), entry.getValue().power);
+                OrbitalBrakeBridge.brakeLocalBlock(entry.getKey(), entry.getValue().power);
                 entry.getValue().status(entry.getValue().power == 15 ? "Full stop (own ship)"
                         : "Gradual braking (own ship)");
             } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {

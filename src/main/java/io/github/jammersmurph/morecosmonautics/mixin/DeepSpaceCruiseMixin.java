@@ -22,12 +22,16 @@ public abstract class DeepSpaceCruiseMixin implements CruiseAccess {
     @Inject(method = "write", at = @At("TAIL"))
     private void morecosmonautics$writeNavigation(FriendlyByteBuf buffer, @Coerce Object universe, CallbackInfo ci) {
         morecosmonautics$cruise.write(buffer);
+        io.github.jammersmurph.morecosmonautics.brake.BrakeOrbitFactory.write(this, buffer);
     }
 
     @Inject(method = "read", at = @At("RETURN"))
     private void morecosmonautics$readNavigation(FriendlyByteBuf buffer, @Coerce Object universe,
             CallbackInfoReturnable<Boolean> cir) {
-        if (Boolean.TRUE.equals(cir.getReturnValue())) morecosmonautics$cruise.read(buffer, universe);
+        if (Boolean.TRUE.equals(cir.getReturnValue())) {
+            morecosmonautics$cruise.read(buffer, universe);
+            io.github.jammersmurph.morecosmonautics.brake.BrakeOrbitFactory.read(this, buffer);
+        }
     }
 
     @Inject(method = "copyTo", at = @At("TAIL"))

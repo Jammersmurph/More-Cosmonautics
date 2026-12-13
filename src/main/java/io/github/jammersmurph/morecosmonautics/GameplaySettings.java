@@ -7,16 +7,9 @@ public final class GameplaySettings {
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.BooleanValue DISABLE_REENTRY_DAMAGE;
     public static final ModConfigSpec.BooleanValue ANCHOR_PLAYER_TO_SUBLEVEL_FLOOR;
-    public static final ModConfigSpec.BooleanValue MAGNETIC_STABILIZERS_HALT_ROTATION;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
-        MAGNETIC_STABILIZERS_HALT_ROTATION = builder.comment(
-                "Opt in: powered Cosmonautics magnetic stabilizers immediately cancel ship rotation instead of capped damping.",
-                "False retains native stabilizer behavior. Applies in every dimension, only while the stabilizer is powered.",
-                "Does not stop linear/orbital movement, lock orientation, or change other engines/controls.",
-                "Live logical-server option; no restart required.")
-                .define("magneticStabilizersHaltRotation", false);
         ANCHOR_PLAYER_TO_SUBLEVEL_FLOOR = builder.comment(
                 "EXPERIMENTAL: anchor the player to the sublevel floor only while its compartment has generator gravity.",
                 "True + active generator: Player Tilt magnetic attachment to the owning ship's local-UP floors only.",

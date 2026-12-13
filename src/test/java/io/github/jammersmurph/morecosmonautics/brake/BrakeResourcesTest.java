@@ -39,8 +39,9 @@ class BrakeResourcesTest {
             assertFalse(entity.contains(forbidden), forbidden);
         String controller = Files.readString(JAVA.resolve("brake/OrbitalBrakeController.java"));
         assertTrue(controller.contains("ShipCruiseBridge.containingShip(block)"));
-        assertTrue(controller.contains("if (exclusive)"));
+        assertFalse(controller.contains("if (exclusive)"));
         assertTrue(controller.contains("brakeLocalBlock"));
+        assertTrue(controller.contains("brakeOrbit"));
         assertFalse(controller.contains("setTimescale"));
         assertFalse(controller.contains("hasPermission"));
     }

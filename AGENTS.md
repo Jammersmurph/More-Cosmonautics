@@ -9,6 +9,23 @@
 - The core uses NeoForge APIs. Optional Deep Air integration resolves public methods
   reflectively; do not make CI depend on local Prism files.
 - Movement and gravity overrides are scoped to exactly `rocketnautics:deep_space`.
+- Latest ship-motion policy (0.6.2) supersedes historical travel/assist rules below:
+  remove responsive engine handoff, emergency-brake command and instant-spin
+  stabilizer override. Keep navigation/HUD and artificial gravity/floor anchoring.
+  Only the redstone Orbital Brake block may alter ship travel. Its 0/1–14/15
+  release/damp/full-stop inputs and built-in Create receiver remain FE-free.
+  User explicitly authorized braking the ENTIRE shared native deep-space instance,
+  including every loaded sublevel's translation, without course, clock, proximity,
+  departure-reference, or exclusivity gates. Warn that other ships sharing the
+  instance are stopped too. Preserve position, rotation, course and clock setting.
+  A brake-specific stopped/radial orbit adapter is required because the native
+  Keplerian constructor cannot encode zero angular momentum. Synchronize its held
+  state to client predictions; release never restores old momentum. Ordinary
+  nonradial native engine/travel propagation must remain untouched.
+- Integrate the supplied CreateVC Sputnik Persistence Fix's MIT deferred-control
+  restoration, with attribution. Never bundle upstream Cosmonautics/WebsNodeLib
+  implementation. Preserve pending control NBT on early saves, wait for registry
+  access for items, restore controls once, and yield if the standalone fix exists.
 - Travel retirement supersedes the historical experimental travel rules below:
   remove distance compression, off-course braking, orbital-height limits, ship
   thrust multipliers, automatic clocks and immediate engine-to-orbit handoff.

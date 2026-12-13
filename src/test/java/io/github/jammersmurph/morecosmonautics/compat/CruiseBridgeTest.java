@@ -54,27 +54,16 @@ class CruiseBridgeTest {
     }
 
     @Test
-    void assistanceReportsTheActualSafetyBlockerWithoutChangingMotionOrClock() throws Exception {
+    void serverClosingSpeedUsesTargetRelativeVelocityAndNativeClock() throws Exception {
         withApi(() -> {
             var position = new Position();
-            assertEquals("", CruiseBridge.motionAssistanceBlocker(position));
-            assertTrue(CruiseBridge.outsideProtectedRegionsAtNativeClock(position));
-            position.clock = 100;
-            assertTrue(CruiseBridge.motionAssistanceBlocker(position).contains("100x"));
-            assertEquals(100, position.clock);
-            position.clock = 1;
+            var motion = CruiseBridge.targetMotion(position).orElseThrow();
+            assertEquals(1_000_000, motion.distanceMeters());
+            assertEquals(100, motion.closingMetersPerSecond());
+            position.clock = -50;
+            assertEquals(-5000, CruiseBridge.targetMotion(position).orElseThrow().closingMetersPerSecond());
             position.state.courseConflict = true;
-            assertTrue(CruiseBridge.motionAssistanceBlocker(position).contains("conflicting or unknown"));
-            position.state.courseConflict = false;
-            position.location = new V(13_000, 0, 0);
-            assertTrue(CruiseBridge.motionAssistanceBlocker(position).contains("envelope of target"));
-            assertFalse(CruiseBridge.outsideProtectedRegionsAtNativeClock(position));
-            assertEquals(new V(13_000, 0, 0), position.location);
-            position.state.failed = true;
-            assertTrue(CruiseBridge.motionAssistanceBlocker(position).contains("bridge failed"));
-            position.state.failed = false;
-            position.state.universe = null;
-            assertTrue(CruiseBridge.motionAssistanceBlocker(position).contains("universe data unavailable"));
+            assertTrue(CruiseBridge.targetMotion(position).isEmpty());
         });
     }
 

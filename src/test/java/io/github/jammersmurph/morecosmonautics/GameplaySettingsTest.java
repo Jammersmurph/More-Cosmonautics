@@ -11,15 +11,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class GameplaySettingsTest {
     @Test
-    void immediateMagneticStabilizationIsOptInAndLive() {
-        assertFalse(GameplaySettings.MAGNETIC_STABILIZERS_HALT_ROTATION.getDefault());
-        assertSame(GameplaySettings.MAGNETIC_STABILIZERS_HALT_ROTATION,
-                GameplaySettings.SPEC.getValues().get("magneticStabilizersHaltRotation"));
-        ModConfigSpec.ValueSpec value = GameplaySettings.SPEC.getSpec().get("magneticStabilizersHaltRotation");
-        assertEquals(ModConfigSpec.RestartType.NONE, value.restartType());
-    }
-
-    @Test
     void reentryDamageIsDisabledByDefaultAndExposedAsBooleanOption() {
         assertTrue(GameplaySettings.DISABLE_REENTRY_DAMAGE.getDefault());
         assertSame(GameplaySettings.DISABLE_REENTRY_DAMAGE,
@@ -50,11 +41,6 @@ class GameplaySettingsTest {
             assertTrue(GameplaySettings.ANCHOR_PLAYER_TO_SUBLEVEL_FLOOR.get());
             GameplaySettings.ANCHOR_PLAYER_TO_SUBLEVEL_FLOOR.set(false);
             assertFalse(GameplaySettings.ANCHOR_PLAYER_TO_SUBLEVEL_FLOOR.get());
-            assertFalse(GameplaySettings.MAGNETIC_STABILIZERS_HALT_ROTATION.get());
-            GameplaySettings.MAGNETIC_STABILIZERS_HALT_ROTATION.set(true);
-            assertTrue(GameplaySettings.MAGNETIC_STABILIZERS_HALT_ROTATION.get());
-            GameplaySettings.MAGNETIC_STABILIZERS_HALT_ROTATION.set(false);
-            assertFalse(GameplaySettings.MAGNETIC_STABILIZERS_HALT_ROTATION.get());
         } finally {
             GameplaySettings.SPEC.acceptConfig(null);
         }
