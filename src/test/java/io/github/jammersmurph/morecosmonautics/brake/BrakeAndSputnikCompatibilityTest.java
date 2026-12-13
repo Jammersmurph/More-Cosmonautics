@@ -8,6 +8,7 @@ import java.util.zip.ZipFile;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -43,6 +44,30 @@ class BrakeAndSputnikCompatibilityTest {
                     }
                 }
                 assertEquals(1, constructors, property);
+            }
+        }
+    }
+
+    @Test
+    void bothHologramRenderersGateTheCrashPathOnThePredictionStepSetting() throws Exception {
+        for (String property : List.of("cosmonautics.legacyJar", "cosmonautics.currentJar")) {
+            try (var jar = new ZipFile(System.getProperty(property))) {
+                var renderer = read(jar.getInputStream(jar.getEntry(
+                        "dev/devce/rocketnautics/client/render/HologramTableRenderer.class")));
+                int configReads = 0;
+                for (var method : renderer.methods) {
+                    if (!method.name.equals("renderSafe")) continue;
+                    for (var instruction : method.instructions) {
+                        if (instruction instanceof MethodInsnNode call && call.name.equals("getAsInt")
+                                && call.owner.equals("net/neoforged/neoforge/common/ModConfigSpec$IntValue")
+                                && call.desc.equals("()I")) {
+                            assertInstanceOf(FieldInsnNode.class, instruction.getPrevious());
+                            assertEquals("orbitPredictionSteps", ((FieldInsnNode) instruction.getPrevious()).name);
+                            configReads++;
+                        }
+                    }
+                }
+                assertEquals(1, configReads, property);
             }
         }
     }
